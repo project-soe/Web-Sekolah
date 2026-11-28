@@ -2952,3 +2952,11 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Branch `fix/admin-attendance-preserve-filters` menambahkan hidden filter pada form koreksi/lock/unlock dan helper redirect yang hanya mempertahankan tanggal kalender serta bulan valid.
 - Regression test mencakup redirect sukses, redirect error, dan filter tidak valid.
 - CI dan browser QA masih menunggu; tidak ada perubahan migrasi atau database production.
+
+
+## 2026-11-28 — Dashboard admin dan halaman publik Siswa/PPDB
+- Audit menemukan `/admin` masih merender placeholder “Statistik belum tersedia”; belum ada query statistik.
+- Halaman `/siswa` dan `/ppdb` belum ada meskipun sudah ditautkan pada navigasi publik, footer, dan beranda.
+- Branch `fix/admin-dashboard-and-public-student-pages` mengganti placeholder dashboard dengan hitungan data siswa aktif non-arsip, guru/tendik, program keahlian, rombongan belajar, dan pengajuan Portal Siswa pending. Setiap kartu hanya dimuat bila permission akun mengizinkan; error query dibedakan dari nilai nol.
+- Menambahkan halaman publik `/siswa` sebagai pusat informasi layanan peserta didik tanpa mengekspos data induk pribadi, serta `/ppdb` dengan status informasi jadwal/persyaratan yang transparan dan tautan pengumuman/kontak.
+- Tidak ada migrasi atau perubahan database production. CI dan browser QA menunggu.
