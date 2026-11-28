@@ -13,7 +13,7 @@ export const revalidate = 300;
 export default async function AdmissionsPage() {
   const [school, departments] = await Promise.all([getSchoolSettings(), getPublicDepartments()]);
   const phone = school?.whatsapp || school?.phone;
-  const phoneHref = phone ? `tel:${phone.replace(/[^+\\d]/g, "")}` : null;
+  const phoneHref = phone ? `tel:${phone.replace(/[^0-9+]/g, "")}` : null;
   const address = [school?.address, school?.kecamatan, school?.kabupaten_kota, school?.provinsi]
     .filter(Boolean).join(", ");
 
