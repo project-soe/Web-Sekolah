@@ -1,4 +1,10 @@
 ### PPDB/SPMB online — tahap pertama
+- [ ] PR intake online sedang menunggu CI dan review. Pendaftaran default tertutup sampai operator mengaktifkan dan mengisi ketentuan resmi.
+- [ ] Browser QA alur buka/tutup pendaftaran, submit publik, daftar admin, dan perubahan status belum dilakukan.
+- [ ] Unggah dokumen, pelacakan status mandiri, notifikasi, rate-limit edge, seleksi multi-jalur/kuota, dan daftar ulang belum termasuk tahap pertama.
+- Migration hanya ada di repository/PR; jangan terapkan ke Supabase production tanpa rekonsiliasi migration history, backup, dan persetujuan eksplisit.
+
+### PPDB/SPMB online — tahap pertama
 - [ ] PR implementasi intake PPDB/SPMB sedang dibuat; pendaftaran default tertutup sampai operator mengaktifkan dan mengisi ketentuan resmi.
 - [ ] CI dan browser QA alur buka/tutup pendaftaran, submit publik, daftar admin, dan perubahan status perlu diverifikasi.
 - [ ] Unggah dokumen, pelacakan status mandiri, notifikasi, anti-spam tingkat edge/rate-limit, seleksi multi-jalur/kuota, dan integrasi daftar ulang belum termasuk tahap pertama.
