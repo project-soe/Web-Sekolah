@@ -169,3 +169,9 @@ Pindahkan item dari daftar tertunda hanya setelah ada bukti: hasil browser dari 
 ### Pembaruan 2026-11-28 — Ekspor CSV dan lifecycle siswa
 - PR #17 ekspor CSV sudah merged; pengguna mengonfirmasi CI hijau. Browser QA unduhan dan isi file tetap tertunda.
 - Berikutnya ditambahkan regression test database untuk alur withdrawn: penutupan enrollment aktif, pelepasan kapasitas, serta retensi histori.
+
+
+### Audit lanjutan absensi admin — 2026-11-28
+- [ ] Perbaikan filter tanggal/bulan yang hilang setelah koreksi atau lock/unlock sedang dikerjakan pada PR #45.
+- Cakupan: mempertahankan filter pada redirect sukses dan gagal, dengan validasi tanggal kalender/bulan; regression test unit ditambahkan.
+- CI dan browser QA belum dilakukan. Tidak ada migrasi atau perubahan Supabase production.

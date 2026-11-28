@@ -123,6 +123,8 @@ export default async function AdminAttendancePage({
               <form action={setAttendanceLock} className="flex flex-wrap items-end gap-2 border-b border-border p-4">
                 <input type="hidden" name="session_id" value={first.session_id} />
                 <input type="hidden" name="locked" value="true" />
+                <input type="hidden" name="date" value={date} />
+                <input type="hidden" name="month" value={month.slice(0, 7)} />
                 <p className="mr-auto text-sm text-muted-foreground">Kunci sesi agar tidak dapat dikoreksi lagi.</p>
                 <button className="min-h-9 rounded-md border border-border px-3 text-sm">Kunci sesi</button>
               </form>
@@ -131,6 +133,8 @@ export default async function AdminAttendancePage({
               <form action={setAttendanceLock} className="grid gap-2 border-b border-border p-4 sm:grid-cols-[1fr_auto] sm:items-end">
                 <input type="hidden" name="session_id" value={first.session_id} />
                 <input type="hidden" name="locked" value="false" />
+                <input type="hidden" name="date" value={date} />
+                <input type="hidden" name="month" value={month.slice(0, 7)} />
                 <label className="grid gap-1 text-xs text-muted-foreground">Alasan membuka kunci (wajib)
                   <input name="reason" minLength={5} maxLength={500} required className="min-h-9 rounded-md border border-border bg-background px-3 text-sm" />
                 </label>
@@ -144,6 +148,8 @@ export default async function AdminAttendancePage({
                   {finalSession && item.entry_id && first.session_status !== "locked" && (
                     <form action={correctAttendance} className="grid gap-2 sm:grid-cols-2">
                       <input type="hidden" name="entry_id" value={item.entry_id} />
+                      <input type="hidden" name="date" value={date} />
+                      <input type="hidden" name="month" value={month.slice(0, 7)} />
                       <select name="status" defaultValue={item.attendance_status ?? "present"} className="min-h-9 rounded-md border border-border bg-background px-2 text-sm">
                         {Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                       </select>
