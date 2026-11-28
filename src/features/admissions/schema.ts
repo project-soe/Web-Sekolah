@@ -7,7 +7,7 @@ export const admissionApplicationSchema = z.object({
  guardian_name:z.string().trim().min(2).max(150),guardian_phone:z.string().trim().regex(/^[0-9+().\-\s]{8,30}$/),
  email:z.union([z.email().trim().max(254),z.literal("")]).optional().default(""),
  department_id:z.union([z.string().uuid(),z.literal("")]).optional().default(""),
- website:z.string().max(0).optional().default("")
+ website:z.string().max(200).optional().default(""), consent:z.literal("on")
 });
 export const admissionStatusSchema=z.object({id:z.string().uuid(),status:z.enum(["verified","accepted","rejected","waitlisted"]),admin_notes:z.string().trim().max(3000).optional().default("")});
 
