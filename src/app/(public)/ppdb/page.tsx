@@ -30,7 +30,7 @@ export default async function AdmissionsPage({searchParams}:{searchParams:Promis
  <label className="grid gap-1 text-sm font-medium">Email (opsional)<input name="email" type="email" maxLength={254} autoComplete="email" className="min-h-11 rounded-lg border border-border bg-background px-3"/></label>
  <label className="grid gap-1 text-sm font-medium sm:col-span-2">Alamat lengkap<input required name="address" minLength={5} maxLength={1000} autoComplete="street-address" className="min-h-11 rounded-lg border border-border bg-background px-3"/></label>
  <label aria-hidden="true" className="absolute -left-[10000px] h-px w-px overflow-hidden">Website<input tabIndex={-1} autoComplete="off" name="website"/></label>
- <p className="text-xs leading-relaxed text-muted-foreground sm:col-span-2">Data digunakan sekolah untuk proses penerimaan murid baru dan hanya dapat diakses petugas berwenang. Dengan mengirim formulir, orang tua/wali menyetujui pemrosesan data untuk keperluan tersebut.</p>
+ <label className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground sm:col-span-2"><input required type="checkbox" name="consent" className="mt-0.5 size-4 shrink-0"/> Saya sebagai calon murid/orang tua/wali menyatakan data yang diisi benar dan menyetujui pemrosesan data untuk proses PPDB/SPMB oleh sekolah.</label>
  <button type="submit" className={buttonVariants({size:"lg"})}>Kirim pendaftaran <ArrowRight className="size-4"/></button>
  </form>:<p className="mt-5 rounded-lg bg-muted p-4 text-sm text-muted-foreground">Formulir belum tersedia. Silakan periksa pengumuman resmi atau hubungi sekolah.</p>}
  </section>}
