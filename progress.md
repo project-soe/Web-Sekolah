@@ -1,3 +1,9 @@
+## 2026-11-28 — PR #46 merged dan browser QA dashboard/halaman publik
+- PR #46 sudah merged ke `main`; pengguna mengonfirmasi CI hijau dan browser QA untuk dashboard admin serta halaman publik Siswa/PPDB berjalan normal.
+- Dashboard menampilkan statistik sesuai permission, membedakan hasil nol dari error query, dan menyediakan akses cepat. Halaman publik `/siswa` dan `/ppdb` sudah tersedia; PPDB masih berupa halaman informasi, belum menerima formulir pendaftaran.
+- Tahap lanjutan: regression test untuk penanganan count dashboard (hasil sukses, nol, error Supabase, dan exception saat query dibuat/dijalankan).
+- Tidak ada perubahan migrasi atau database production.
+
 ## 2026-11-28 — Penanganan kegagalan pemuatan riwayat absensi siswa
 - Audit menemukan halaman Portal Siswa mengubah hasil RPC `my_student_attendance()` yang gagal menjadi array kosong, sehingga gangguan database/RPC tampil seolah-olah siswa memang belum memiliki riwayat.
 - Menambahkan pemodelan hasil yang membedakan kondisi error, kosong yang sah, dan data tersedia; halaman menampilkan pesan gagal muat khusus saat RPC error.
