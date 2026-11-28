@@ -10,3 +10,7 @@ export const admissionApplicationSchema = z.object({
  website:z.string().max(0).optional().default("")
 });
 export const admissionStatusSchema=z.object({id:z.string().uuid(),status:z.enum(["verified","accepted","rejected","waitlisted"]),admin_notes:z.string().trim().max(3000).optional().default("")});
+
+export function isAdmissionWindowOpen(settings: { is_open: boolean; opens_at: string | null; closes_at: string | null } | null, now = Date.now()) {
+ return Boolean(settings?.is_open && (!settings.opens_at || new Date(settings.opens_at).getTime() <= now) && (!settings.closes_at || new Date(settings.closes_at).getTime() > now));
+}
