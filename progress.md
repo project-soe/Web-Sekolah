@@ -2945,3 +2945,10 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 ## 2026-11-28 — Akses silang halaman login
 - Menambahkan tautan **Login Guru** langsung pada halaman login umum. Ini penting karena pengguna yang membuka /ruang-guru tanpa sesi akan diarahkan ke /login; jalur guru kini tetap mudah ditemukan tanpa harus kembali ke navigasi publik.
 - Halaman login guru tetap menyediakan tautan kembali ke halaman login umum.
+
+
+## 2026-11-28 — Menjaga filter admin absensi setelah tindakan
+- Audit menemukan aksi koreksi dan lock/unlock pada `/admin/absensi` selalu redirect ke URL default, sehingga filter tanggal dan bulan yang sedang dibuka hilang.
+- Branch `fix/admin-attendance-preserve-filters` menambahkan hidden filter pada form koreksi/lock/unlock dan helper redirect yang hanya mempertahankan tanggal kalender serta bulan valid.
+- Regression test mencakup redirect sukses, redirect error, dan filter tidak valid.
+- CI dan browser QA masih menunggu; tidak ada perubahan migrasi atau database production.
