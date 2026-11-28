@@ -1,3 +1,8 @@
+## 2026-11-28 — PR #47 merged; PPDB online intake tahap pertama
+- PR #47 regression tests penanganan count dashboard sudah merged setelah pengguna mengonfirmasi CI hijau.
+- Tahap berikutnya membangun intake PPDB/SPMB: pendaftaran publik tertutup secara default, dibuka melalui pengaturan petugas, data privat hanya dapat dibaca petugas berizin, dan status pengajuan dikelola dari dashboard.
+- Formulir awal mengumpulkan data identitas minimum, asal sekolah, pilihan program, dan kontak wali. Belum ada unggah dokumen atau pelacakan status publik.
+- Migration hanya ditambahkan ke repository/PR; belum diterapkan ke Supabase production. Perlu migration history check, backup, dan persetujuan eksplisit sebelum deploy database.
 ## 2026-11-28 — PR #46 merged dan browser QA dashboard/halaman publik
 - PR #46 sudah merged ke `main`; pengguna mengonfirmasi CI hijau dan browser QA untuk dashboard admin serta halaman publik Siswa/PPDB berjalan normal.
 - Dashboard menampilkan statistik sesuai permission, membedakan hasil nol dari error query, dan menyediakan akses cepat. Halaman publik `/siswa` dan `/ppdb` sudah tersedia; PPDB masih berupa halaman informasi, belum menerima formulir pendaftaran.
