@@ -53,6 +53,6 @@ begin
  values(app_no,btrim(p_full_name),p_gender,btrim(p_birth_place),p_birth_date,btrim(p_origin_school),btrim(p_address),btrim(p_guardian_name),regexp_replace(p_guardian_phone,'\s+','','g'),nullif(lower(btrim(p_email)),''),p_department_id);
  return app_no;
 end; $$;
-revoke all on function public.submit_admission_application(text,text,text,date,text,text,text,text,text,uuid) from public,authenticated;
+revoke all on function public.submit_admission_application(text,text,text,date,text,text,text,text,text,uuid) from public;
 grant execute on function public.submit_admission_application(text,text,text,date,text,text,text,text,text,uuid) to anon;
 comment on table public.admission_applications is 'Data pribadi pendaftar PPDB/SPMB; tidak boleh dibaca oleh anon atau pendaftar lain.';
