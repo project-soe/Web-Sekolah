@@ -29,7 +29,7 @@ create trigger admission_applications_updated_at before update on public.admissi
 alter table public.admissions_settings enable row level security;
 alter table public.admission_applications enable row level security;
 revoke all on public.admissions_settings,public.admission_applications from anon,authenticated;
-grant select on public.admissions_settings to anon,authenticated;
+grant select (id,is_open,opens_at,closes_at,instructions) on public.admissions_settings to anon,authenticated;
 grant update(is_open,opens_at,closes_at,instructions,updated_by) on public.admissions_settings to authenticated;
 grant select,update(status,admin_notes,reviewed_at,reviewed_by) on public.admission_applications to authenticated;
 create policy admissions_settings_public_read on public.admissions_settings for select to anon,authenticated using(true);
