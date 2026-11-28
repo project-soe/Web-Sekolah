@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/auth/session";
 import { can } from "@/lib/rbac/access";
 import { createClient } from "@/lib/supabase/server";
+import { loadDashboardCount } from "@/features/admin/dashboard-count";
 
 export const metadata: Metadata = { title: "Dashboard" };
 export const dynamic = "force-dynamic";
@@ -14,17 +15,6 @@ type Metric = {
   error: boolean;
   description: string;
 };
-
-async function loadCount(
-  request: PromiseLike<{ count: number | null; error: { message: string } | null }>,
-): Promise<{ count: number | null; error: boolean }> {
-  try {
-    const result = await request;
-    return { count: result.error ? null : result.count ?? 0, error: Boolean(result.error) };
-  } catch {
-    return { count: null, error: true };
-  }
-}
 
 function MetricCard({ metric }: { metric: Metric }) {
   return (
@@ -59,7 +49,7 @@ export default async function AdminDashboardPage({
     if (!can(session.access, permission)) return;
     const metric: Metric = { label, href, description, count: null, error: false };
     metrics.push(metric);
-    checks.push(loadCount(query()).then((result) => {
+    checks.push(loadDashboardCount(query).then((result) => {
       metric.count = result.count;
       metric.error = result.error;
     }));

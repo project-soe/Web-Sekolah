@@ -178,7 +178,7 @@ Pindahkan item dari daftar tertunda hanya setelah ada bukti: hasil browser dari 
 
 
 ### Dashboard Admin dan route publik Siswa/PPDB — 2026-11-28
-- [ ] PR perbaikan dashboard admin dan halaman publik `/siswa`, `/ppdb` sedang dikerjakan.
+- [x] PR #46 dashboard admin dan halaman publik `/siswa`, `/ppdb` sudah merged; pengguna mengonfirmasi CI hijau dan browser QA normal.
 - Dashboard menggunakan hitungan tabel yang sudah ada dan menghormati permission/RLS; error query tidak ditampilkan sebagai angka nol.
 - Halaman publik tidak menampilkan data induk siswa privat. Informasi PPDB tidak mengarang jadwal, kuota, atau persyaratan yang belum dipublikasikan sekolah.
-- CI dan browser QA menunggu. Tidak ada migrasi atau perubahan Supabase production.
+- Regression test khusus penanganan count dashboard sedang ditambahkan pada PR lanjutan. Tidak ada migrasi atau perubahan Supabase production.
