@@ -175,3 +175,10 @@ Pindahkan item dari daftar tertunda hanya setelah ada bukti: hasil browser dari 
 - [ ] Perbaikan filter tanggal/bulan yang hilang setelah koreksi atau lock/unlock sedang dikerjakan pada PR #45.
 - Cakupan: mempertahankan filter pada redirect sukses dan gagal, dengan validasi tanggal kalender/bulan; regression test unit ditambahkan.
 - CI dan browser QA belum dilakukan. Tidak ada migrasi atau perubahan Supabase production.
+
+
+### Dashboard Admin dan route publik Siswa/PPDB — 2026-11-28
+- [ ] PR perbaikan dashboard admin dan halaman publik `/siswa`, `/ppdb` sedang dikerjakan.
+- Dashboard menggunakan hitungan tabel yang sudah ada dan menghormati permission/RLS; error query tidak ditampilkan sebagai angka nol.
+- Halaman publik tidak menampilkan data induk siswa privat. Informasi PPDB tidak mengarang jadwal, kuota, atau persyaratan yang belum dipublikasikan sekolah.
+- CI dan browser QA menunggu. Tidak ada migrasi atau perubahan Supabase production.
