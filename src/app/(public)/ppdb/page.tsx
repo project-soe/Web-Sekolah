@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, ClipboardList, Mail, MapPin, Phone } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { submitAdmission } from "@/features/admissions/actions";
+import { isAdmissionWindowOpen } from "@/features/admissions/schema";
 import { getPublicDepartments } from "@/features/content/public-queries";
 import { getSchoolSettings } from "@/features/school/queries";
 import { createPublicClient } from "@/lib/supabase/public";
@@ -10,7 +11,7 @@ export const metadata:Metadata={title:"PPDB / SPMB",description:"Informasi resmi
 export const dynamic="force-dynamic";
 export default async function AdmissionsPage({searchParams}:{searchParams:Promise<{submitted?:string;number?:string;error?:string}>}){
  const [school,departments,params,result]=await Promise.all([getSchoolSettings(),getPublicDepartments(),searchParams,createPublicClient().from("admissions_settings").select("is_open,opens_at,closes_at,instructions").eq("id",true).maybeSingle()]);
- const s=result.data,now=Date.now(),open=Boolean(s?.is_open&&(!s.opens_at||new Date(s.opens_at).getTime()<=now)&&(!s.closes_at||new Date(s.closes_at).getTime()>now));
+ const s=result.data,open=isAdmissionWindowOpen(s);
  const phone=school?.whatsapp||school?.phone,address=[school?.address,school?.kecamatan,school?.kabupaten_kota,school?.provinsi].filter(Boolean).join(", ");
  return <div className="mx-auto max-w-4xl px-4 py-12 sm:py-16">
  <header className="text-center"><span className="mx-auto grid size-14 place-items-center rounded-2xl bg-secondary text-primary"><ClipboardList className="size-7"/></span><p className="mt-5 text-sm font-bold tracking-widest text-primary uppercase">Penerimaan Murid Baru</p><h1 className="mt-2 text-3xl font-bold sm:text-4xl">PPDB / SPMB</h1><p className="mt-4 text-muted-foreground">Informasi dan pendaftaran resmi {school?.name||"sekolah"}.</p></header>
