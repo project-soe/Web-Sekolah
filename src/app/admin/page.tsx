@@ -18,8 +18,12 @@ type Metric = {
 async function loadCount(
   request: PromiseLike<{ count: number | null; error: { message: string } | null }>,
 ): Promise<{ count: number | null; error: boolean }> {
-  const result = await request;
-  return { count: result.error ? null : result.count ?? 0, error: Boolean(result.error) };
+  try {
+    const result = await request;
+    return { count: result.error ? null : result.count ?? 0, error: Boolean(result.error) };
+  } catch {
+    return { count: null, error: true };
+  }
 }
 
 function MetricCard({ metric }: { metric: Metric }) {
