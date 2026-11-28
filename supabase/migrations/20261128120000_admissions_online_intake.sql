@@ -42,7 +42,7 @@ declare cfg public.admissions_settings%rowtype; app_no text;
 begin
  select * into cfg from public.admissions_settings where id=true;
  if not found or not cfg.is_open or (cfg.opens_at is not null and now()<cfg.opens_at) or (cfg.closes_at is not null and now()>=cfg.closes_at) then raise exception 'Pendaftaran sedang tidak dibuka' using errcode='55000'; end if;
- if p_full_name is null or char_length(btrim(p_full_name)) not between 2 and 150 or p_gender not in('male','female')
+ if p_full_name is null or char_length(btrim(p_full_name)) not between 2 and 150 or p_gender is null or p_gender not in('male','female')
  or p_birth_place is null or char_length(btrim(p_birth_place)) not between 2 and 100 or p_birth_date is null or p_birth_date>=current_date
  or p_origin_school is null or char_length(btrim(p_origin_school)) not between 2 and 200 or p_address is null or char_length(btrim(p_address)) not between 5 and 1000
  or p_guardian_name is null or char_length(btrim(p_guardian_name)) not between 2 and 150 or p_guardian_phone is null or p_guardian_phone !~ '^[0-9+(). -]{8,30}$'
@@ -54,5 +54,5 @@ begin
  return app_no;
 end; $$;
 revoke all on function public.submit_admission_application(text,text,text,date,text,text,text,text,text,uuid) from public;
-grant execute on function public.submit_admission_application(text,text,text,date,text,text,text,text,text,uuid) to anon;
+grant execute on function public.submit_admission_application(text,text,text,date,text,text,text,text,text,uuid) to anon, authenticated;
 comment on table public.admission_applications is 'Data pribadi pendaftar PPDB/SPMB; tidak boleh dibaca oleh anon atau pendaftar lain.';
