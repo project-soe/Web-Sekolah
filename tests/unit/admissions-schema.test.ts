@@ -1,6 +1,6 @@
 import {describe,expect,it} from "vitest";
 import {admissionApplicationSchema,admissionStatusSchema} from "@/features/admissions/schema";
-const valid={full_name:"Calon Siswa",gender:"male",birth_place:"Depok",birth_date:"2010-01-01",origin_school:"SMP Negeri 1",address:"Jalan Merdeka nomor 1",guardian_name:"Orang Tua",guardian_phone:"081234567890",email:"",department_id:"",website:""};
+const valid={full_name:"Calon Siswa",gender:"male",birth_place:"Depok",birth_date:"2010-01-01",origin_school:"SMP Negeri 1",address:"Jalan Merdeka nomor 1",guardian_name:"Orang Tua",guardian_phone:"081234567890",email:"",department_id:"",website:"",consent:"on"};
 describe("admissionApplicationSchema",()=>{
  it("accepts a valid application",()=>expect(admissionApplicationSchema.safeParse(valid).success).toBe(true));
  it("rejects impossible and future birth dates",()=>{expect(admissionApplicationSchema.safeParse({...valid,birth_date:"2010-02-31"}).success).toBe(false);expect(admissionApplicationSchema.safeParse({...valid,birth_date:"2999-01-01"}).success).toBe(false);});
