@@ -2985,3 +2985,13 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Branch `fix/admin-dashboard-and-public-student-pages` mengganti placeholder dashboard dengan hitungan data siswa aktif non-arsip, guru/tendik, program keahlian, rombongan belajar, dan pengajuan Portal Siswa pending. Setiap kartu hanya dimuat bila permission akun mengizinkan; error query dibedakan dari nilai nol.
 - Menambahkan halaman publik `/siswa` sebagai pusat informasi layanan peserta didik tanpa mengekspos data induk pribadi, serta `/ppdb` dengan status informasi jadwal/persyaratan yang transparan dan tautan pengumuman/kontak.
 - Tidak ada migrasi atau perubahan database production. CI dan browser QA menunggu.
+
+
+## 2026-11-29 — PR #51: dokumen PPDB privat
+- PR #50 pelacakan status PPDB telah merged dan CI hijau dikonfirmasi pengguna.
+- Branch `feature/ppdb-private-documents` menambahkan alur unggah dokumen oleh petugas berizin `admissions:documents` dari halaman Admin → PPDB.
+- Dokumen yang diterima: PDF/JPG/PNG/WEBP maksimal 2 MB; tipe file diperiksa dari signature byte, bukan hanya ekstensi atau MIME browser.
+- File disimpan pada bucket privat `admission-docs` dengan path acak per ID pengajuan. Metadata mencatat kategori, MIME, ukuran, pengunggah, dan waktu.
+- Petugas berizin dapat melihat dokumen melalui signed URL yang berlaku 60 detik. Tidak ada akses publik dan tidak ada SELECT publik pada metadata.
+- Migration dan regression tests ditambahkan ke database-test runner. Migration belum diterapkan ke Supabase production; tetap menunggu rekonsiliasi migration history, backup, dan persetujuan eksplisit.
+- Browser QA alur unggah dan buka dokumen masih menunggu preview deployment.
