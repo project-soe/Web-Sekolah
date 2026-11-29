@@ -18,16 +18,15 @@ export async function submitAdmission(formData:FormData):Promise<void>{
  redirect("/ppdb?submitted=1&number="+encodeURIComponent(data)+"#token="+trackingToken);
 }
 
-export async function trackAdmission(formData:FormData):Promise<void>{
+export async function trackAdmission(formData:FormData):Promise<{ok:true;applicationNumber:string;status:string;createdAt:string}|{ok:false}>{
  const parsed=admissionTrackingSchema.safeParse(Object.fromEntries(formData.entries()));
- if(!parsed.success)redirect("/ppdb/lacak?error=tidak_ditemukan");
+ if(!parsed.success)return {ok:false};
  const {application_number:applicationNumber,tracking_token:trackingToken}=parsed.data;
  const db=await createClient();
  const {data,error}=await db.rpc("track_admission_application",{p_application_number:applicationNumber,p_tracking_token:trackingToken});
  if(error||!data||typeof data!=="object"||!["submitted","verified","accepted","rejected","waitlisted"].includes(data.status))
-  redirect("/ppdb/lacak?error=tidak_ditemukan");
- const date=typeof data.created_at==="string"?data.created_at:"";
- redirect("/ppdb/lacak?number="+encodeURIComponent(data.application_number)+"&status="+encodeURIComponent(data.status)+"&date="+encodeURIComponent(date));
+  return {ok:false};
+ return {ok:true,applicationNumber:data.application_number,status:data.status,createdAt:data.created_at};
 }
 
 export async function saveAdmissionsSettings(formData:FormData):Promise<void>{
