@@ -15,16 +15,17 @@ export async function submitAdmission(formData:FormData):Promise<void>{
  const trackingToken=Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
  const db=await createClient();
  const {data,error}=await db.rpc("submit_admission_application",{p_full_name:v.full_name,p_gender:v.gender,p_birth_place:v.birth_place,p_birth_date:v.birth_date,p_origin_school:v.origin_school,p_address:v.address,p_guardian_name:v.guardian_name,p_guardian_phone:v.guardian_phone,p_email:v.email||null,p_department_id:v.department_id||null,p_tracking_token:trackingToken});
- if(error||typeof data!=="string"){console.error("public_admission_submit_failed",error?.code??"invalid_result");redirect(error?.code==="55000"?"/ppdb?error=ditutup":"/ppdb?error=kirim");}
+ if(error||typeof data!=="string"){console.error("public_admission_submit_failed",error?.code??"invalid_result");redirect(error?.code==="55000"?"/ppdb?error=ditutup":error?.code==="P0001"?"/ppdb?error=terlalu_banyak":"/ppdb?error=kirim");}
  redirect("/ppdb?submitted=1&number="+encodeURIComponent(data)+"#token="+trackingToken);
 }
 
-export async function trackAdmission(formData:FormData):Promise<{ok:true;applicationNumber:string;status:string;createdAt:string;statusHistory:{status:string;createdAt:string}[]}|{ok:false}>{
+export async function trackAdmission(formData:FormData):Promise<{ok:true;applicationNumber:string;status:string;createdAt:string;statusHistory:{status:string;createdAt:string}[]}|{ok:false;rateLimited?:boolean}>{
  const parsed=admissionTrackingSchema.safeParse(Object.fromEntries(formData.entries()));
  if(!parsed.success)return {ok:false};
  const {application_number:applicationNumber,tracking_token:trackingToken}=parsed.data;
  const db=await createClient();
  const {data,error}=await db.rpc("track_admission_application",{p_application_number:applicationNumber,p_tracking_token:trackingToken});
+ if(error?.code==="P0001")return {ok:false,rateLimited:true};
  if(error||!data||typeof data!=="object"||!["submitted","verified","accepted","rejected","waitlisted"].includes(data.status)
   ||!Array.isArray(data.status_history)) return {ok:false};
  const statusHistory=data.status_history.flatMap((event:unknown)=>{
