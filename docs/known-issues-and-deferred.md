@@ -2,9 +2,11 @@
 - [x] PR #48 intake online sudah merged; pendaftaran default tertutup dan operator harus mengisi ketentuan resmi sebelum mengaktifkannya.
 - [x] PR lanjutan mengintegrasikan migration PPDB ke database-test runner dan menambahkan assertion privasi RPC serta alur verifikasi/keputusan status.
 - [ ] Browser QA buka/tutup pendaftaran, submit publik, daftar admin, dan perubahan status belum dilakukan.
-- [x] Pelacakan status mandiri sedang ditambahkan melalui PR lanjutan: token acak 256-bit, hanya hash SHA-256 disimpan, RPC publik mengembalikan status dan timestamp tanpa data pribadi.
-- [ ] Browser QA alur pelacakan status baru setelah PR merged.
-- [ ] Unggah dokumen, notifikasi, rate-limit edge, seleksi multi-jalur/kuota, dan daftar ulang belum termasuk tahap pertama.
+- [x] PR #50 pelacakan status mandiri sudah merged dan CI hijau dikonfirmasi pengguna: token acak 256-bit, hanya hash SHA-256 disimpan, RPC publik mengembalikan status dan timestamp tanpa data pribadi.
+- [ ] Browser QA alur pelacakan status setelah preview deployment.
+- [x] PR #51 menambahkan unggah dokumen privat oleh petugas berizin, validasi signature file PDF/JPG/PNG/WEBP (maks. 2 MB), metadata ber-RLS, serta signed URL 60 detik. CI dan browser QA masih menunggu.
+- [ ] Unggah dokumen mandiri oleh pendaftar belum tersedia; PR #51 hanya mengizinkan petugas mengunggah/memeriksa dokumen. Perlu desain autentikasi token upload dan proteksi abuse sebelum membuka upload anonim.
+- [ ] Notifikasi, rate-limit edge, seleksi multi-jalur/kuota, dan daftar ulang masih tertunda.
 - Migration hanya ada di repository/PR; jangan terapkan ke Supabase production tanpa rekonsiliasi migration history, backup, dan persetujuan eksplisit.
 ### Kegagalan pemuatan riwayat Portal Siswa — 2026-11-28
 - Sebelumnya, error RPC `my_student_attendance()` diperlakukan sama dengan hasil kosong sehingga gangguan teknis dapat menyesatkan siswa.
