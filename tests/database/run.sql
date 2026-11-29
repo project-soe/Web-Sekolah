@@ -1664,8 +1664,9 @@ begin
     or has_table_privilege('authenticated','public.admission_applications','insert') then
     raise exception 'Admission applications unexpectedly expose direct public insert/read';
   end if;
-  if not has_function_privilege('anon','public.submit_admission_application(text,text,text,date,text,text,text,text,text,uuid,text)','execute') then
-    raise exception 'Anonymous role is missing the public admission submission RPC';
+  if not has_function_privilege('anon','public.submit_admission_application(text,text,text,date,text,text,text,text,text,uuid,text)','execute')
+    or not has_function_privilege('anon','public.track_admission_application(text,text)','execute') then
+    raise exception 'Anonymous role is missing a public admission RPC';
   end if;
   if has_column_privilege('anon','public.admissions_settings','is_open','select') is false then
     raise exception 'Anonymous role cannot read public admission window settings';
@@ -1727,8 +1728,8 @@ do $admissions_token_storage$
 begin
  if (select tracking_token_hash from public.admission_applications
      where application_number='SPMB-'||to_char(now() at time zone 'Asia/Jakarta','YYYY')||'-000001')
-    = convert_to(repeat('a',64),'UTF8') then
-  raise exception 'Raw tracking token was stored instead of a digest';
+    <> extensions.digest(convert_to(repeat('a',64),'UTF8'),'sha256') then
+  raise exception 'Tracking token digest was not stored correctly';
  end if;
 end;
 $admissions_token_storage$;
