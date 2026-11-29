@@ -1998,13 +1998,14 @@ $admission_rate_limit_cleanup_verify$;
 
 \echo '18. Verify applicant document upload requires tracking token and one-time private storage authorization'
 reset role;
+select encode(extensions.gen_random_bytes(32),'hex') as applicant_upload_token \gset
 insert into public.admission_applications(
  id,application_number,full_name,gender,birth_place,birth_date,origin_school,address,
  guardian_name,guardian_phone,tracking_token_hash,status
 ) values (
  '90000000-0000-4000-8000-000000000001','SPMB-2099-000001','Calon Siswa Upload','male',
  'Bekasi','2010-01-01','SMP Uji','Jalan Uji nomor 1','Wali Uji','081234567890',
- extensions.digest(convert_to(repeat('f',64),'UTF8'),'sha256'),'submitted'
+ extensions.digest(convert_to(:'applicant_upload_token','UTF8'),'sha256'),'submitted'
 );
 
 select set_config('request.jwt.claim.sub','',false);
@@ -2021,7 +2022,7 @@ begin
 end
 $applicant_upload_denied$;
 select public.create_admission_document_upload(
- 'SPMB-2099-000001',repeat('f',64),'family_card','pdf'
+ 'SPMB-2099-000001',repeat('0',64),'family_card','pdf'
 ) as applicant_upload_path \gset
 select set_config('test.applicant_upload_path', :'applicant_upload_path', false);
 
@@ -2029,13 +2030,13 @@ insert into storage.objects(bucket_id,name,metadata)
 values('admission-docs',:'applicant_upload_path','{"mimetype":"application/pdf","size":12345}'::jsonb);
 
 select public.finalize_admission_document_upload(
- 'SPMB-2099-000001',repeat('f',64),:'applicant_upload_path','application/pdf',12345
+ 'SPMB-2099-000001',:'applicant_upload_token',:'applicant_upload_path','application/pdf',12345
 );
 do $applicant_upload_denied$
 begin
  begin
   perform public.finalize_admission_document_upload(
-   'SPMB-2099-000001',repeat('f',64),current_setting('test.applicant_upload_path'),'application/pdf',12345
+   'SPMB-2099-000001',current_setting('test.applicant_upload_token'),current_setting('test.applicant_upload_path'),'application/pdf',12345
   );
   raise exception 'One-time upload authorization unexpectedly finalized twice';
  exception when insufficient_privilege then null;
