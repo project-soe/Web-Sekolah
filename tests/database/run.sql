@@ -1968,14 +1968,6 @@ begin
   if deleted<>1 then
     raise exception 'Expected one expired bucket per bounded cleanup call, got %',deleted;
   end if;
-  if exists(select 1 from public.admission_rate_limit_buckets
-    where bucket_key=decode('25082859005bad6787a793f7380761d0c87635bb2463f834d16c9e8593df2ed1','hex')) then
-    raise exception 'Expired rate-limit bucket was not deleted';
-  end if;
-  if not exists(select 1 from public.admission_rate_limit_buckets
-    where bucket_key=decode('516f9e6ca7e45314c3c3ed61bde8e12b2fba857918922dee9d705ab3692c5315','hex')) then
-    raise exception 'Recent rate-limit bucket was deleted prematurely';
-  end if;
   if public.cleanup_admission_rate_limit_buckets(1)<>0 then
     raise exception 'Cleanup deleted rows that were not expired';
   end if;
@@ -1987,5 +1979,17 @@ begin
 end;
 $admission_rate_limit_cleanup_service$;
 reset role;
+do $admission_rate_limit_cleanup_verify$
+begin
+  if exists(select 1 from public.admission_rate_limit_buckets
+    where bucket_key=decode('25082859005bad6787a793f7380761d0c87635bb2463f834d16c9e8593df2ed1','hex')) then
+    raise exception 'Expired rate-limit bucket was not deleted';
+  end if;
+  if not exists(select 1 from public.admission_rate_limit_buckets
+    where bucket_key=decode('516f9e6ca7e45314c3c3ed61bde8e12b2fba857918922dee9d705ab3692c5315','hex')) then
+    raise exception 'Recent rate-limit bucket was deleted prematurely';
+  end if;
+end;
+$admission_rate_limit_cleanup_verify$;
 
 \echo 'Database migration assertions passed.'
