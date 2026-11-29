@@ -27,6 +27,7 @@
 \i supabase/migrations/20261128110000_harden_attendance_rpc_payload.sql
 \i supabase/migrations/20261128120000_admissions_online_intake.sql
 \i supabase/migrations/20261129100000_admissions_status_workflow_guard.sql
+\i supabase/migrations/20261129110000_admissions_self_service_tracking.sql
 
 \echo '3. Seed deterministic reference rows'
 insert into public.users (id) values
@@ -1596,6 +1597,32 @@ begin
 end
 $attendance_teacher_lifecycle$;
 reset role;
+set role anon;
+
+do $admissions_tracking$
+declare result jsonb;
+begin
+  result:=public.track_admission_application(
+    (select application_number from public.admission_applications where tracking_token_hash=extensions.digest(convert_to(repeat('a',64),'UTF8'),'sha256')),
+    repeat('a',64)
+  );
+  if result is null or result->>'status'<>'submitted' then
+    raise exception 'Valid applicant tracking credentials did not return current status';
+  end if;
+  if result ? 'full_name' or result ? 'guardian_phone' or result ? 'admin_notes' then
+    raise exception 'Public tracking RPC exposed private applicant or admin data';
+  end if;
+  if public.track_admission_application(result->>'application_number',repeat('b',64)) is not null then
+    raise exception 'Incorrect tracking token unexpectedly returned an application';
+  end if;
+  if (select tracking_token_hash from public.admission_applications where application_number=result->>'application_number')
+      = convert_to(repeat('a',64),'UTF8') then
+    raise exception 'Raw tracking token was stored instead of a digest';
+  end if;
+end;
+$admissions_tracking$;
+
+reset role;
 
 select set_config('request.jwt.claim.sub','50000000-0000-4000-8000-000000000001',false);
 select set_config('test.permissions','attendance:view_all,attendance:correct,attendance:lock',false);
@@ -1662,7 +1689,7 @@ begin
     or has_table_privilege('authenticated','public.admission_applications','insert') then
     raise exception 'Admission applications unexpectedly expose direct public insert/read';
   end if;
-  if not has_function_privilege('anon','public.submit_admission_application(text,text,text,date,text,text,text,text,text,uuid)','execute') then
+  if not has_function_privilege('anon','public.submit_admission_application(text,text,text,date,text,text,text,text,text,uuid,text)','execute') then
     raise exception 'Anonymous role is missing the public admission submission RPC';
   end if;
   if has_column_privilege('anon','public.admissions_settings','is_open','select') is false then
@@ -1680,7 +1707,7 @@ begin
   begin
     perform public.submit_admission_application(
       'Calon Siswa Uji','male','Bekasi','2010-01-01','SMP Uji',
-      'Jalan Pengujian nomor 1','Orang Tua Uji','081234567890',null,null
+      'Jalan Pengujian nomor 1','Orang Tua Uji','081234567890',null,null,repeat('a',64)
     );
     raise exception 'Public submission unexpectedly succeeded while admissions are closed';
   exception when sqlstate '55000' then null;
@@ -1693,7 +1720,7 @@ update public.admissions_settings set is_open=true where id=true;
 set role anon;
 select public.submit_admission_application(
   'Calon Siswa Uji','male','Bekasi','2010-01-01','SMP Uji',
-  'Jalan Pengujian nomor 1','Orang Tua Uji','081234567890',null,null
+  'Jalan Pengujian nomor 1','Orang Tua Uji','081234567890',null,null,repeat('a',64)
 ) as admission_test_number;
 do $admissions_anon_read$
 begin
