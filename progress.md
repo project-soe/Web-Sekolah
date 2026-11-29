@@ -3024,5 +3024,5 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Validasi server memeriksa signature PDF/JPG/PNG/WEBP dan batas 2 MB; batas database membatasi maksimal 12 dokumen per pendaftaran, 3 per jenis, serta 3 otorisasi unggah tertunda.
 - Menambahkan pengujian database untuk token salah, finalisasi satu kali, metadata privat, dan permission; unit test skema upload juga ditambahkan.
 - Memperbesar dan memperjelas tombol pilih file di formulir pendaftar, halaman pelacakan, serta dashboard admin.
-- Migration baru hanya berada di branch PR. Tidak ada perubahan Supabase production; tunggu CI, merge, rekonsiliasi migration history, backup, dan persetujuan eksplisit sebelum deploy.
+- CI #512 pada commit `951fb802` hijau (check/build dan database-tests). Migration baru hanya berada di branch PR; tidak ada perubahan Supabase production. Setelah merge, rekonsiliasi migration history, pastikan backup, dan minta persetujuan eksplisit sebelum deploy.
 - Browser QA alur unggah awal, unggah susulan, signed URL petugas, dan tampilan mobile menunggu preview deployment.
