@@ -24,3 +24,7 @@ export const admissionDocumentSchema=z.object({
  application_id:z.string().uuid(),
  document_type:z.enum(["identity_card","family_card","birth_certificate","diploma","photo","other"])
 });
+
+export const admissionDocumentDeleteSchema=z.object({
+ document_id:z.string().uuid()
+});
