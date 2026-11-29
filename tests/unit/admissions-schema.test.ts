@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {admissionApplicationSchema,admissionStatusSchema,admissionTrackingSchema,admissionDocumentSchema} from "@/features/admissions/schema";
+import {admissionApplicationSchema,admissionStatusSchema,admissionTrackingSchema,admissionDocumentSchema,admissionDocumentDeleteSchema} from "@/features/admissions/schema";
 const valid={full_name:"Calon Siswa",gender:"male",birth_place:"Depok",birth_date:"2010-01-01",origin_school:"SMP Negeri 1",address:"Jalan Merdeka nomor 1",guardian_name:"Orang Tua",guardian_phone:"081234567890",email:"",department_id:"",website:"",consent:"on"};
 describe("admissionApplicationSchema",()=>{
  it("accepts a valid application",()=>expect(admissionApplicationSchema.safeParse(valid).success).toBe(true));
@@ -25,5 +25,14 @@ describe("admissionDocumentSchema",()=>{
  it("rejects unknown categories and malformed application IDs",()=>{
   expect(admissionDocumentSchema.safeParse({application_id,document_type:"passport"}).success).toBe(false);
   expect(admissionDocumentSchema.safeParse({application_id:"invalid",document_type:"family_card"}).success).toBe(false);
+ });
+});
+
+describe("admissionDocumentDeleteSchema",()=>{
+ it("accepts a valid document UUID",()=>{
+  expect(admissionDocumentDeleteSchema.safeParse({document_id:"11111111-1111-4111-8111-111111111111"}).success).toBe(true);
+ });
+ it("rejects malformed document IDs",()=>{
+  expect(admissionDocumentDeleteSchema.safeParse({document_id:"not-a-uuid"}).success).toBe(false);
  });
 });

@@ -2995,3 +2995,12 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Petugas berizin dapat melihat dokumen melalui signed URL yang berlaku 60 detik. Tidak ada akses publik dan tidak ada SELECT publik pada metadata.
 - Migration dan regression tests ditambahkan ke database-test runner. Migration belum diterapkan ke Supabase production; tetap menunggu rekonsiliasi migration history, backup, dan persetujuan eksplisit.
 - Browser QA alur unggah dan buka dokumen masih menunggu preview deployment.
+
+
+
+## 2026-11-29 — PR #52: pengelolaan dokumen PPDB
+- Menambahkan aksi penghapusan dokumen PPDB khusus petugas yang memiliki permission `admissions:delete`, `admissions:documents`, dan `admissions:view`.
+- Penghapusan file privat dilakukan lebih dahulu; metadata hanya dihapus setelah Storage mengonfirmasi penghapusan. Jika penghapusan metadata gagal, kegagalan ditampilkan agar dapat ditindaklanjuti tanpa menyembunyikan kondisi.
+- Halaman admin menampilkan kontrol hapus hanya untuk petugas berizin dan membatasi query dokumen pada 200 pengajuan yang sedang ditampilkan.
+- Menambahkan validasi UUID dan regression tests. Tidak ada migration baru atau perubahan Supabase production.
+- Browser QA hapus dokumen dan verifikasi RLS tetap menunggu CI serta preview.
