@@ -1993,10 +1993,10 @@ begin
 end;
 $admission_rate_limit_cleanup_verify$;
 
-\echo 'Database migration assertions passed.'
 
 
-\\echo '18. Verify applicant document upload requires tracking token and one-time private storage authorization'
+
+\echo '18. Verify applicant document upload requires tracking token and one-time private storage authorization'
 reset role;
 insert into public.admission_applications(
  id,application_number,full_name,gender,birth_place,birth_date,origin_school,address,
@@ -2022,7 +2022,7 @@ end
 $applicant_upload_denied$;
 select public.create_admission_document_upload(
  'SPMB-2099-000001',repeat('a',64),'family_card','pdf'
-) as applicant_upload_path \\gset
+) as applicant_upload_path \gset
 select set_config('test.applicant_upload_path', :'applicant_upload_path', false);
 
 insert into storage.objects(bucket_id,name,metadata)
@@ -2076,3 +2076,5 @@ begin
 end
 $applicant_upload_assertions$;
 reset role;
+
+\echo 'Database migration assertions passed.'
