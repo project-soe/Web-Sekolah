@@ -2022,9 +2022,10 @@ begin
 end
 $applicant_upload_denied$;
 select public.create_admission_document_upload(
- 'SPMB-2099-000001',repeat('0',64),'family_card','pdf'
+ 'SPMB-2099-000001',:'applicant_upload_token','family_card','pdf'
 ) as applicant_upload_path \gset
 select set_config('test.applicant_upload_path', :'applicant_upload_path', false);
+select set_config('test.applicant_upload_token', :'applicant_upload_token', false);
 
 insert into storage.objects(bucket_id,name,metadata)
 values('admission-docs',:'applicant_upload_path','{"mimetype":"application/pdf","size":12345}'::jsonb);
