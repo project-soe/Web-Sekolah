@@ -10,11 +10,27 @@ export async function submitAdmission(formData:FormData):Promise<void>{
  const parsed=admissionApplicationSchema.safeParse(Object.fromEntries(formData.entries()));
  if(!parsed.success) redirect("/ppdb?error=validasi");
  const v=parsed.data;if(v.website) redirect("/ppdb?submitted=1");
+ const bytes=new Uint8Array(32);globalThis.crypto.getRandomValues(bytes);
+ const trackingToken=Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
  const db=await createClient();
- const {data,error}=await db.rpc("submit_admission_application",{p_full_name:v.full_name,p_gender:v.gender,p_birth_place:v.birth_place,p_birth_date:v.birth_date,p_origin_school:v.origin_school,p_address:v.address,p_guardian_name:v.guardian_name,p_guardian_phone:v.guardian_phone,p_email:v.email||null,p_department_id:v.department_id||null});
+ const {data,error}=await db.rpc("submit_admission_application",{p_full_name:v.full_name,p_gender:v.gender,p_birth_place:v.birth_place,p_birth_date:v.birth_date,p_origin_school:v.origin_school,p_address:v.address,p_guardian_name:v.guardian_name,p_guardian_phone:v.guardian_phone,p_email:v.email||null,p_department_id:v.department_id||null,p_tracking_token:trackingToken});
  if(error||typeof data!=="string"){console.error("public_admission_submit_failed",error?.code??"invalid_result");redirect(error?.code==="55000"?"/ppdb?error=ditutup":"/ppdb?error=kirim");}
- redirect("/ppdb?submitted=1&number="+encodeURIComponent(data));
+ redirect("/ppdb?submitted=1&number="+encodeURIComponent(data)+"#token="+trackingToken);
 }
+
+export async function trackAdmission(formData:FormData):Promise<void>{
+ const applicationNumber=String(formData.get("application_number")??"").trim().toUpperCase();
+ const trackingToken=String(formData.get("tracking_token")??"").trim().toLowerCase();
+ if(!/^SPMB-[0-9]{4}-[0-9]{6}$/.test(applicationNumber)||! /^[0-9a-f]{64}$/.test(trackingToken))
+  redirect("/ppdb/lacak?error=tidak_ditemukan");
+ const db=await createClient();
+ const {data,error}=await db.rpc("track_admission_application",{p_application_number:applicationNumber,p_tracking_token:trackingToken});
+ if(error||!data||typeof data!=="object"||!["submitted","verified","accepted","rejected","waitlisted"].includes(data.status))
+  redirect("/ppdb/lacak?error=tidak_ditemukan");
+ const date=typeof data.created_at==="string"?data.created_at:"";
+ redirect("/ppdb/lacak?number="+encodeURIComponent(data.application_number)+"&status="+encodeURIComponent(data.status)+"&date="+encodeURIComponent(date));
+}
+
 export async function saveAdmissionsSettings(formData:FormData):Promise<void>{
  const session=await getSession();if(!session)redirect("/login");if(!can(session.access,"admissions:update"))redirect("/admin/ppdb?error=akses");
  const open=formData.get("is_open")==="on",a=String(formData.get("opens_at")??"").trim(),b=String(formData.get("closes_at")??"").trim(),instructions=String(formData.get("instructions")??"").trim();
