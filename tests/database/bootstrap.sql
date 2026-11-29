@@ -121,11 +121,13 @@ create schema storage;
 create table storage.objects (
   id uuid primary key default gen_random_uuid(),
   bucket_id text not null,
-  name text not null
+  name text not null,
+  metadata jsonb not null default '{}'::jsonb
 );
 alter table storage.objects enable row level security;
-grant usage on schema storage to authenticated;
+grant usage on schema storage to authenticated, anon;
 grant select, insert, update, delete on storage.objects to authenticated;
+grant insert, delete on storage.objects to anon;
 
 create or replace function storage.foldername(name text)
 returns text[]
