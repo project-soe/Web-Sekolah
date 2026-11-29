@@ -1940,8 +1940,8 @@ do $admission_rate_limit_cleanup_setup$
 begin
   insert into public.admission_rate_limit_buckets(bucket_key,window_started_at,hit_count)
   values
-    (extensions.digest(convert_to('cleanup-expired-test','UTF8'),'sha256'),now()-interval '49 hours',2),
-    (extensions.digest(convert_to('cleanup-recent-test','UTF8'),'sha256'),now()-interval '47 hours',3);
+    (decode('25082859005bad6787a793f7380761d0c87635bb2463f834d16c9e8593df2ed1','hex'),now()-interval '49 hours',2),
+    (decode('516f9e6ca7e45314c3c3ed61bde8e12b2fba857918922dee9d705ab3692c5315','hex'),now()-interval '47 hours',3);
   if has_function_privilege('anon','public.cleanup_admission_rate_limit_buckets(integer)','execute')
     or has_function_privilege('authenticated','public.cleanup_admission_rate_limit_buckets(integer)','execute')
     or not has_function_privilege('service_role','public.cleanup_admission_rate_limit_buckets(integer)','execute') then
