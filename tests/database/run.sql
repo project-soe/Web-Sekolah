@@ -31,6 +31,7 @@
 \i supabase/migrations/20261129120000_admissions_private_documents.sql
 \i supabase/migrations/20261129130000_admissions_status_history.sql
 \i supabase/migrations/20261129140000_admissions_rate_limits.sql
+\i supabase/migrations/20261129150000_admissions_rate_limit_cleanup.sql
 
 \echo '3. Seed deterministic reference rows'
 insert into public.users (id) values
@@ -1933,5 +1934,62 @@ begin
 end;
 $admission_documents$;
 reset role;
+
+\echo '18. Verify bounded PPDB rate-limit cleanup and scheduler permissions'
+do $admission_rate_limit_cleanup_setup$
+begin
+  insert into public.admission_rate_limit_buckets(bucket_key,window_started_at,hit_count)
+  values
+    (decode('25082859005bad6787a793f7380761d0c87635bb2463f834d16c9e8593df2ed1','hex'),now()-interval '49 hours',2),
+    (decode('516f9e6ca7e45314c3c3ed61bde8e12b2fba857918922dee9d705ab3692c5315','hex'),now()-interval '47 hours',3);
+  if has_function_privilege('anon','public.cleanup_admission_rate_limit_buckets(integer)','execute')
+    or has_function_privilege('authenticated','public.cleanup_admission_rate_limit_buckets(integer)','execute')
+    or not has_function_privilege('service_role','public.cleanup_admission_rate_limit_buckets(integer)','execute') then
+    raise exception 'Rate-limit cleanup execution grants are not restricted to service_role';
+  end if;
+end;
+$admission_rate_limit_cleanup_setup$;
+set role anon;
+do $admission_rate_limit_cleanup_anon$
+begin
+  begin
+    perform public.cleanup_admission_rate_limit_buckets(1);
+    raise exception 'Anonymous role unexpectedly executed rate-limit cleanup' using errcode='XX000';
+  exception when insufficient_privilege then null;
+  end;
+end;
+$admission_rate_limit_cleanup_anon$;
+reset role;
+set role service_role;
+do $admission_rate_limit_cleanup_service$
+declare deleted integer;
+begin
+  deleted:=public.cleanup_admission_rate_limit_buckets(1);
+  if deleted<>1 then
+    raise exception 'Expected one expired bucket per bounded cleanup call, got %',deleted;
+  end if;
+  if public.cleanup_admission_rate_limit_buckets(1)<>0 then
+    raise exception 'Cleanup deleted rows that were not expired';
+  end if;
+  begin
+    perform public.cleanup_admission_rate_limit_buckets(20001);
+    raise exception 'Cleanup accepted a batch larger than its hard maximum' using errcode='XX000';
+  exception when sqlstate '22023' then null;
+  end;
+end;
+$admission_rate_limit_cleanup_service$;
+reset role;
+do $admission_rate_limit_cleanup_verify$
+begin
+  if exists(select 1 from public.admission_rate_limit_buckets
+    where bucket_key=decode('25082859005bad6787a793f7380761d0c87635bb2463f834d16c9e8593df2ed1','hex')) then
+    raise exception 'Expired rate-limit bucket was not deleted';
+  end if;
+  if not exists(select 1 from public.admission_rate_limit_buckets
+    where bucket_key=decode('516f9e6ca7e45314c3c3ed61bde8e12b2fba857918922dee9d705ab3692c5315','hex')) then
+    raise exception 'Recent rate-limit bucket was deleted prematurely';
+  end if;
+end;
+$admission_rate_limit_cleanup_verify$;
 
 \echo 'Database migration assertions passed.'
