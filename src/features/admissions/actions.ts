@@ -5,7 +5,7 @@ import {logActivity} from "@/lib/activity/log";
 import {getSession} from "@/lib/auth/session";
 import {can} from "@/lib/rbac/access";
 import {createClient} from "@/lib/supabase/server";
-import {admissionApplicationSchema,admissionStatusSchema,admissionTrackingSchema,admissionDocumentSchema} from "./schema";
+import {admissionApplicationSchema,admissionStatusSchema,admissionTrackingSchema,admissionDocumentSchema,admissionDocumentDeleteSchema} from "./schema";
 import {validateUpload,randomObjectPath} from "@/lib/storage/validate";
 export async function submitAdmission(formData:FormData):Promise<void>{
  const parsed=admissionApplicationSchema.safeParse(Object.fromEntries(formData.entries()));
@@ -92,4 +92,33 @@ export async function uploadAdmissionDocument(formData:FormData):Promise<void>{
   summary:"Mengunggah dokumen pengajuan PPDB",changes:{application_number:application.application_number,document_type:parsed.data.document_type,mime_type:checked.mime,size_bytes:file.size}});
  revalidatePath("/admin/ppdb");
  redirect("/admin/ppdb?saved=document");
+}
+
+
+export async function deleteAdmissionDocument(formData:FormData):Promise<void>{
+ const parsed=admissionDocumentDeleteSchema.safeParse({document_id:formData.get("document_id")});
+ if(!parsed.success)redirect("/admin/ppdb?error=validasi");
+ const session=await getSession();
+ if(!session)redirect("/login");
+ if(!can(session.access,"admissions:delete")||!can(session.access,"admissions:documents")||!can(session.access,"admissions:view"))
+  redirect("/admin/ppdb?error=akses");
+ const db=await createClient();
+ const {data:document,error:readError}=await db.from("admission_documents")
+  .select("id,application_id,object_path,document_type").eq("id",parsed.data.document_id).maybeSingle();
+ if(readError||!document)redirect("/admin/ppdb?error=document_delete");
+ const {error:storageError}=await db.storage.from("admission-docs").remove([document.object_path]);
+ if(storageError){
+  console.error("admission_document_storage_delete_failed",storageError.message);
+  redirect("/admin/ppdb?error=document_delete");
+ }
+ const {data:deleted,error:deleteError}=await db.from("admission_documents")
+  .delete().eq("id",document.id).select("id").maybeSingle();
+ if(deleteError||!deleted){
+  console.error("admission_document_metadata_delete_failed",deleteError?.code??"not_deleted");
+  redirect("/admin/ppdb?error=document_delete");
+ }
+ await logActivity(db,{action:"delete",module:"admissions",entityType:"admission_document",entityId:document.application_id,
+  summary:"Menghapus dokumen pengajuan PPDB",changes:{document_type:document.document_type}});
+ revalidatePath("/admin/ppdb");
+ redirect("/admin/ppdb?saved=document_deleted");
 }
