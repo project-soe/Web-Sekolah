@@ -8,7 +8,7 @@ create table public.admission_document_upload_authorizations (
   id uuid primary key default gen_random_uuid(),
   application_id uuid not null references public.admission_applications(id) on delete cascade,
   document_type text not null check (document_type in ('identity_card','family_card','birth_certificate','diploma','photo','other')),
-  object_path text not null unique check (object_path ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}[.](pdf|jpg|png|webp)
+  object_path text not null unique check (object_path ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}[.](pdf|jpg|png|webp)$'),
   expires_at timestamptz not null default (now() + interval '15 minutes'),
   used_at timestamptz,
   created_at timestamptz not null default now()
