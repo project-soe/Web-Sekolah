@@ -28,6 +28,7 @@
 \i supabase/migrations/20261128120000_admissions_online_intake.sql
 \i supabase/migrations/20261129100000_admissions_status_workflow_guard.sql
 \i supabase/migrations/20261129110000_admissions_self_service_tracking.sql
+\i supabase/migrations/20261129120000_admissions_private_documents.sql
 
 \echo '3. Seed deterministic reference rows'
 insert into public.users (id) values
@@ -1803,6 +1804,38 @@ begin
   end;
 end;
 $admissions_decide$;
+reset role;
+
+
+\echo '12. Verify private PPDB document metadata permissions'
+select set_config('request.jwt.claim.sub','50000000-0000-4000-8000-000000000001',false);
+select set_config('test.permissions','admissions:view,admissions:documents',false);
+set role authenticated;
+do $admission_documents$
+declare app_id uuid := current_setting('test.admission_application_id')::uuid;
+begin
+  if has_table_privilege('anon','public.admission_documents','select')
+    or has_table_privilege('anon','public.admission_documents','insert') then
+    raise exception 'Anonymous role unexpectedly has PPDB document access';
+  end if;
+  if not has_table_privilege('authenticated','public.admission_documents','insert') then
+    raise exception 'Authenticated staff are missing document metadata insert privilege';
+  end if;
+  insert into public.admission_documents(
+    application_id,document_type,object_path,mime_type,size_bytes,uploaded_by
+  ) values (
+    app_id,'family_card',app_id::text||'/00000000-0000-4000-8000-000000000001.pdf',
+    'application/pdf',1024,'50000000-0000-4000-8000-000000000001'
+  );
+  if (select count(*) from public.admission_documents where application_id=app_id) <> 1 then
+    raise exception 'Authorized staff could not read the attached document metadata';
+  end if;
+  perform set_config('test.permissions','admissions:view',false);
+  if (select count(*) from public.admission_documents where application_id=app_id) <> 0 then
+    raise exception 'Staff without admissions:documents can read private document metadata';
+  end if;
+end;
+$admission_documents$;
 reset role;
 
 \echo 'Database migration assertions passed.'
