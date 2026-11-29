@@ -25,6 +25,8 @@
 \i supabase/migrations/20261127330000_student_daily_attendance.sql
 \i supabase/migrations/20261128090000_student_attendance_monthly_summary.sql
 \i supabase/migrations/20261128110000_harden_attendance_rpc_payload.sql
+\i supabase/migrations/20261128120000_admissions_online_intake.sql
+\i supabase/migrations/20261129100000_admissions_status_workflow_guard.sql
 
 \echo '3. Seed deterministic reference rows'
 insert into public.users (id) values
@@ -1653,3 +1655,109 @@ $attendance_admin_lifecycle_assertions$;
 
 \echo 'Database migration assertions passed.'
 
+
+
+\\echo '17. Verify PPDB public intake privacy and review workflow'
+reset role;
+do $admissions_privileges$
+begin
+  if has_table_privilege('anon','public.admission_applications','select')
+    or has_table_privilege('anon','public.admission_applications','insert')
+    or has_table_privilege('authenticated','public.admission_applications','insert') then
+    raise exception 'Admission applications unexpectedly expose direct public insert/read';
+  end if;
+  if not has_function_privilege('anon','public.submit_admission_application(text,text,text,date,text,text,text,text,text,uuid)','execute') then
+    raise exception 'Anonymous role is missing the public admission submission RPC';
+  end if;
+  if has_table_privilege('anon','public.admissions_settings','select') is false then
+    raise exception 'Anonymous role cannot read public admission window settings';
+  end if;
+  if (select is_open from public.admissions_settings where id=true) is distinct from false then
+    raise exception 'Admission intake must be closed by default';
+  end if;
+end;
+$admissions_privileges$;
+
+set role anon;
+do $admissions_closed$
+begin
+  begin
+    perform public.submit_admission_application(
+      'Calon Siswa Uji','male','Bekasi','2010-01-01','SMP Uji',
+      'Jalan Pengujian nomor 1','Orang Tua Uji','081234567890',null,null
+    );
+    raise exception 'Public submission unexpectedly succeeded while admissions are closed';
+  exception when sqlstate '55000' then null;
+  end;
+end;
+$admissions_closed$;
+reset role;
+
+update public.admissions_settings set is_open=true where id=true;
+set role anon;
+select public.submit_admission_application(
+  'Calon Siswa Uji','male','Bekasi','2010-01-01','SMP Uji',
+  'Jalan Pengujian nomor 1','Orang Tua Uji','081234567890',null,null
+) as admission_test_number;
+do $admissions_anon_read$
+begin
+  begin
+    perform * from public.admission_applications;
+    raise exception 'Anonymous role unexpectedly read private admission applications';
+  exception when insufficient_privilege then null;
+  end;
+end;
+$admissions_anon_read$;
+reset role;
+
+select set_config('request.jwt.claim.sub','50000000-0000-4000-8000-000000000001',false);
+select set_config('test.permissions','admissions:view,admissions:verify',false);
+set role authenticated;
+do $admissions_verify$
+declare application_id uuid;
+begin
+  select id into application_id from public.admission_applications
+  where application_number like 'SPMB-%' order by created_at desc limit 1;
+  if application_id is null then raise exception 'Verifier cannot read the submitted application'; end if;
+  update public.admission_applications set status='verified'
+  where id=application_id;
+  begin
+    update public.admission_applications set status='accepted'
+    where id=application_id;
+    raise exception 'Verifier unexpectedly made a final admission decision';
+  exception when insufficient_privilege then null;
+  end;
+  if (select status from public.admission_applications where id=application_id) <> 'verified' then
+    raise exception 'Rejected verifier decision changed the application status';
+  end if;
+  perform set_config('test.admission_application_id',application_id::text,false);
+end;
+$admissions_verify$;
+reset role;
+
+select set_config('request.jwt.claim.sub','50000000-0000-4000-8000-000000000002',false);
+select set_config('test.permissions','admissions:view,admissions:decide',false);
+set role authenticated;
+do $admissions_decide$
+declare application_id uuid := current_setting('test.admission_application_id')::uuid;
+begin
+  begin
+    update public.admission_applications set status='rejected'
+    where id=application_id;
+    raise exception 'Decision-maker skipped verification unexpectedly';
+  exception when check_violation then null;
+  end;
+  update public.admission_applications set status='accepted'
+  where id=application_id;
+  if (select status from public.admission_applications where id=application_id) <> 'accepted' then
+    raise exception 'Decision-maker could not accept a verified application';
+  end if;
+  begin
+    update public.admission_applications set status='rejected'
+    where id=application_id;
+    raise exception 'Terminal admission status unexpectedly changed';
+  exception when check_violation then null;
+  end;
+end;
+$admissions_decide$;
+reset role;
