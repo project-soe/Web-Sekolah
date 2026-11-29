@@ -5,7 +5,7 @@
 - [x] PR #50 pelacakan status mandiri sudah merged dan CI hijau dikonfirmasi pengguna: token acak 256-bit, hanya hash SHA-256 disimpan, RPC publik mengembalikan status dan timestamp tanpa data pribadi.
 - [ ] Browser QA alur pelacakan status setelah preview deployment.
 - [x] PR #51 menambahkan unggah dokumen privat oleh petugas berizin, validasi signature file PDF/JPG/PNG/WEBP (maks. 2 MB), metadata ber-RLS, serta signed URL 60 detik. CI #491 hijau dan PR merged (dikonfirmasi pengguna).
-- [ ] PR #52 menambahkan penghapusan dokumen dengan permission khusus; menunggu CI dan browser QA setelah merge.
+- [x] PR #52 menambahkan penghapusan dokumen dengan permission khusus; pengguna mengonfirmasi CI hijau dan PR merged. Browser QA tetap menunggu.
 - [ ] Unggah dokumen mandiri oleh pendaftar belum tersedia; PR #51 hanya mengizinkan petugas mengunggah/memeriksa dokumen. Perlu desain autentikasi token upload dan proteksi abuse sebelum membuka upload anonim.
 - [x] Riwayat status PPDB privat ditambahkan sebagai fondasi notifikasi; status awal dan transisi dicatat database dan ditampilkan pada halaman pelacakan (PR berjalan).\n- [ ] Pengiriman notifikasi email/SMS belum tersedia; perlu memilih dan mengonfigurasi provider serta template resmi. Rate-limit/abuse protection, seleksi multi-jalur/kuota, dan daftar ulang masih tertunda.
 - Migration hanya ada di repository/PR; jangan terapkan ke Supabase production tanpa rekonsiliasi migration history, backup, dan persetujuan eksplisit.
