@@ -1728,14 +1728,18 @@ select public.submit_admission_application(
   'Calon Siswa Uji Lima','male','Bekasi','2010-01-05','SMP Uji',
   'Jalan Pengujian nomor 5','Orang Tua Lima','081234567895',null,null,repeat('f',64)
 );
+select public.submit_admission_application(
+  'Calon Siswa Uji Enam','male','Bekasi','2010-01-06','SMP Uji',
+  'Jalan Pengujian nomor 6','Orang Tua Enam','081234567896',null,null,repeat('1',64)
+);
 do $admissions_ip_throttle$
 begin
   begin
     perform public.submit_admission_application(
-      'Calon Siswa Uji Enam','male','Bekasi','2010-01-06','SMP Uji',
-      'Jalan Pengujian nomor 6','Orang Tua Enam','081234567896',null,null,repeat('1',64)
+      'Calon Siswa Uji Tujuh','male','Bekasi','2010-01-07','SMP Uji',
+      'Jalan Pengujian nomor 7','Orang Tua Tujuh','081234567897',null,null,repeat('2',64)
     );
-    raise exception 'Sixth submission from one IP unexpectedly succeeded' using errcode='XX000';
+    raise exception 'Sixth successful submission from one IP unexpectedly succeeded' using errcode='XX000';
   exception when sqlstate 'P0001' then null;
   end;
 end;
