@@ -30,6 +30,7 @@
 \i supabase/migrations/20261129110000_admissions_self_service_tracking.sql
 \i supabase/migrations/20261129120000_admissions_private_documents.sql
 \i supabase/migrations/20261129130000_admissions_status_history.sql
+\i supabase/migrations/20261129140000_admissions_rate_limits.sql
 
 \echo '3. Seed deterministic reference rows'
 insert into public.users (id) values
@@ -1679,6 +1680,7 @@ begin
 end;
 $admissions_privileges$;
 
+select set_config('request.headers','{"x-real-ip":"203.0.113.10"}',false);
 set role anon;
 do $admissions_closed$
 begin
@@ -1700,6 +1702,48 @@ select public.submit_admission_application(
   'Calon Siswa Uji','male','Bekasi','2010-01-01','SMP Uji',
   'Jalan Pengujian nomor 1','Orang Tua Uji','081234567890',null,null,repeat('a',64)
 ) as admission_test_number;
+-- Three submissions per guardian phone are allowed in the fixed hour window.
+select public.submit_admission_application(
+  'Calon Siswa Uji Dua','male','Bekasi','2010-01-02','SMP Uji',
+  'Jalan Pengujian nomor 2','Orang Tua Uji','081234567890',null,null,repeat('c',64)
+);
+select public.submit_admission_application(
+  'Calon Siswa Uji Tiga','male','Bekasi','2010-01-03','SMP Uji',
+  'Jalan Pengujian nomor 3','Orang Tua Uji','081234567890',null,null,repeat('d',64)
+);
+do $admissions_phone_throttle$
+begin
+  begin
+    perform public.submit_admission_application(
+      'Calon Siswa Uji Empat','male','Bekasi','2010-01-04','SMP Uji',
+      'Jalan Pengujian nomor 4','Orang Tua Uji','081234567890',null,null,repeat('e',64)
+    );
+    raise exception 'Fourth submission for the same guardian phone unexpectedly succeeded' using errcode='XX000';
+  exception when sqlstate 'P0001' then null;
+  end;
+end;
+$admissions_phone_throttle$;
+-- The same network is limited independently of the supplied guardian phone.
+select public.submit_admission_application(
+  'Calon Siswa Uji Lima','male','Bekasi','2010-01-05','SMP Uji',
+  'Jalan Pengujian nomor 5','Orang Tua Lima','081234567895',null,null,repeat('f',64)
+);
+select public.submit_admission_application(
+  'Calon Siswa Uji Enam','male','Bekasi','2010-01-06','SMP Uji',
+  'Jalan Pengujian nomor 6','Orang Tua Enam','081234567896',null,null,repeat('1',64)
+);
+do $admissions_ip_throttle$
+begin
+  begin
+    perform public.submit_admission_application(
+      'Calon Siswa Uji Tujuh','male','Bekasi','2010-01-07','SMP Uji',
+      'Jalan Pengujian nomor 7','Orang Tua Tujuh','081234567897',null,null,repeat('2',64)
+    );
+    raise exception 'Sixth successful submission from one IP unexpectedly succeeded' using errcode='XX000';
+  exception when sqlstate 'P0001' then null;
+  end;
+end;
+$admissions_ip_throttle$;
 do $admissions_anon_read$
 begin
   begin
@@ -1709,6 +1753,18 @@ begin
   end;
 end;
 $admissions_anon_read$;
+do $admissions_rate_limit_privacy$
+begin
+  if has_table_privilege('anon','public.admission_rate_limit_buckets','select')
+    or has_table_privilege('anon','public.admission_rate_limit_buckets','insert')
+    or has_table_privilege('authenticated','public.admission_rate_limit_buckets','select')
+    or has_function_privilege('anon','public.consume_admission_rate_limit(text,text,integer,integer)','execute')
+    or has_function_privilege('anon','public.admission_request_ip()','execute') then
+    raise exception 'Public roles unexpectedly access PPDB rate-limit internals';
+  end if;
+end;
+$admissions_rate_limit_privacy$;
+
 do $admissions_tracking$
 declare result jsonb; app_no text;
 begin
@@ -1727,8 +1783,28 @@ begin
  if public.track_admission_application(app_no,repeat('b',64)) is not null then
   raise exception 'Incorrect tracking token unexpectedly returned an application';
  end if;
+ for i in 1..8 loop
+  perform public.track_admission_application(app_no,repeat('b',64));
+ end loop;
+ begin
+  perform public.track_admission_application(app_no,repeat('b',64));
+  raise exception 'Eleventh tracking attempt for one application unexpectedly succeeded' using errcode='XX000';
+ exception when sqlstate 'P0001' then null;
+ end;
 end;
 $admissions_tracking$;
+select set_config('request.headers','{}',false);
+do $admissions_missing_ip$
+begin
+  begin
+    perform public.track_admission_application(
+      'SPMB-'||to_char(now() at time zone 'Asia/Jakarta','YYYY')||'-000001',repeat('a',64)
+    );
+    raise exception 'Tracking RPC unexpectedly proceeded without ingress IP context' using errcode='XX000';
+  exception when sqlstate '42501' then null;
+  end;
+end;
+$admissions_missing_ip$;
 reset role;
 do $admissions_token_storage$
 begin
