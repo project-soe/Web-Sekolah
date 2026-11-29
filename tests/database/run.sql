@@ -1718,7 +1718,7 @@ begin
       'Calon Siswa Uji Empat','male','Bekasi','2010-01-04','SMP Uji',
       'Jalan Pengujian nomor 4','Orang Tua Uji','081234567890',null,null,repeat('e',64)
     );
-    raise exception 'Fourth submission for the same guardian phone unexpectedly succeeded';
+    raise exception 'Fourth submission for the same guardian phone unexpectedly succeeded' using errcode='XX000';
   exception when sqlstate 'P0001' then null;
   end;
 end;
@@ -1767,7 +1767,7 @@ begin
  end loop;
  begin
   perform public.track_admission_application(app_no,repeat('b',64));
-  raise exception 'Eleventh tracking attempt for one application unexpectedly succeeded';
+  raise exception 'Eleventh tracking attempt for one application unexpectedly succeeded' using errcode='XX000';
  exception when sqlstate 'P0001' then null;
  end;
 end;
