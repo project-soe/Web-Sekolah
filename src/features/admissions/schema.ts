@@ -14,3 +14,8 @@ export const admissionStatusSchema=z.object({id:z.string().uuid(),status:z.enum(
 export function isAdmissionWindowOpen(settings: { is_open: boolean; opens_at: string | null; closes_at: string | null } | null, now = Date.now()) {
  return Boolean(settings?.is_open && (!settings.opens_at || new Date(settings.opens_at).getTime() <= now) && (!settings.closes_at || new Date(settings.closes_at).getTime() > now));
 }
+
+export const admissionTrackingSchema=z.object({
+ application_number:z.string().trim().toUpperCase().regex(/^SPMB-[0-9]{4}-[0-9]{6}$/),
+ tracking_token:z.string().trim().toLowerCase().regex(/^[0-9a-f]{64}$/)
+});

@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {admissionApplicationSchema,admissionStatusSchema} from "@/features/admissions/schema";
+import {admissionApplicationSchema,admissionStatusSchema,admissionTrackingSchema} from "@/features/admissions/schema";
 const valid={full_name:"Calon Siswa",gender:"male",birth_place:"Depok",birth_date:"2010-01-01",origin_school:"SMP Negeri 1",address:"Jalan Merdeka nomor 1",guardian_name:"Orang Tua",guardian_phone:"081234567890",email:"",department_id:"",website:"",consent:"on"};
 describe("admissionApplicationSchema",()=>{
  it("accepts a valid application",()=>expect(admissionApplicationSchema.safeParse(valid).success).toBe(true));
@@ -9,3 +9,12 @@ describe("admissionApplicationSchema",()=>{
  it("accepts consent and flags the honeypot field for server-side silent handling",()=>{expect(admissionApplicationSchema.safeParse({...valid,consent:"on"}).success).toBe(true);expect(admissionApplicationSchema.safeParse({...valid,consent:""}).success).toBe(false);expect(admissionApplicationSchema.safeParse({...valid,website:"spam",consent:"on"}).success).toBe(true);});
 });
 describe("admissionStatusSchema",()=>{it("allows workflow states only and bounded notes",()=>{const id="11111111-1111-4111-8111-111111111111";expect(admissionStatusSchema.safeParse({id,status:"verified"}).success).toBe(true);expect(admissionStatusSchema.safeParse({id,status:"submitted"}).success).toBe(false);expect(admissionStatusSchema.safeParse({id,status:"accepted",admin_notes:"x".repeat(3001)}).success).toBe(false);});});
+
+describe("admissionTrackingSchema",()=>{
+ const valid={application_number:"SPMB-2026-000001",tracking_token:"a".repeat(64)};
+ it("accepts a valid application number and 256-bit hex token",()=>expect(admissionTrackingSchema.safeParse(valid).success).toBe(true));
+ it("rejects malformed application numbers and short tokens",()=>{
+  expect(admissionTrackingSchema.safeParse({...valid,application_number:"SPMB-26-1"}).success).toBe(false);
+  expect(admissionTrackingSchema.safeParse({...valid,tracking_token:"abc"}).success).toBe(false);
+ });
+});

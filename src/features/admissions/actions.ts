@@ -5,16 +5,30 @@ import {logActivity} from "@/lib/activity/log";
 import {getSession} from "@/lib/auth/session";
 import {can} from "@/lib/rbac/access";
 import {createClient} from "@/lib/supabase/server";
-import {admissionApplicationSchema,admissionStatusSchema} from "./schema";
+import {admissionApplicationSchema,admissionStatusSchema,admissionTrackingSchema} from "./schema";
 export async function submitAdmission(formData:FormData):Promise<void>{
  const parsed=admissionApplicationSchema.safeParse(Object.fromEntries(formData.entries()));
  if(!parsed.success) redirect("/ppdb?error=validasi");
  const v=parsed.data;if(v.website) redirect("/ppdb?submitted=1");
+ const bytes=new Uint8Array(32);globalThis.crypto.getRandomValues(bytes);
+ const trackingToken=Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
  const db=await createClient();
- const {data,error}=await db.rpc("submit_admission_application",{p_full_name:v.full_name,p_gender:v.gender,p_birth_place:v.birth_place,p_birth_date:v.birth_date,p_origin_school:v.origin_school,p_address:v.address,p_guardian_name:v.guardian_name,p_guardian_phone:v.guardian_phone,p_email:v.email||null,p_department_id:v.department_id||null});
+ const {data,error}=await db.rpc("submit_admission_application",{p_full_name:v.full_name,p_gender:v.gender,p_birth_place:v.birth_place,p_birth_date:v.birth_date,p_origin_school:v.origin_school,p_address:v.address,p_guardian_name:v.guardian_name,p_guardian_phone:v.guardian_phone,p_email:v.email||null,p_department_id:v.department_id||null,p_tracking_token:trackingToken});
  if(error||typeof data!=="string"){console.error("public_admission_submit_failed",error?.code??"invalid_result");redirect(error?.code==="55000"?"/ppdb?error=ditutup":"/ppdb?error=kirim");}
- redirect("/ppdb?submitted=1&number="+encodeURIComponent(data));
+ redirect("/ppdb?submitted=1&number="+encodeURIComponent(data)+"#token="+trackingToken);
 }
+
+export async function trackAdmission(formData:FormData):Promise<{ok:true;applicationNumber:string;status:string;createdAt:string}|{ok:false}>{
+ const parsed=admissionTrackingSchema.safeParse(Object.fromEntries(formData.entries()));
+ if(!parsed.success)return {ok:false};
+ const {application_number:applicationNumber,tracking_token:trackingToken}=parsed.data;
+ const db=await createClient();
+ const {data,error}=await db.rpc("track_admission_application",{p_application_number:applicationNumber,p_tracking_token:trackingToken});
+ if(error||!data||typeof data!=="object"||!["submitted","verified","accepted","rejected","waitlisted"].includes(data.status))
+  return {ok:false};
+ return {ok:true,applicationNumber:data.application_number,status:data.status,createdAt:data.created_at};
+}
+
 export async function saveAdmissionsSettings(formData:FormData):Promise<void>{
  const session=await getSession();if(!session)redirect("/login");if(!can(session.access,"admissions:update"))redirect("/admin/ppdb?error=akses");
  const open=formData.get("is_open")==="on",a=String(formData.get("opens_at")??"").trim(),b=String(formData.get("closes_at")??"").trim(),instructions=String(formData.get("instructions")??"").trim();
