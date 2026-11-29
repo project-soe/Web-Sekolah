@@ -25,6 +25,11 @@ export const admissionDocumentSchema=z.object({
  document_type:z.enum(["identity_card","family_card","birth_certificate","diploma","photo","other"])
 });
 
+export const applicantAdmissionDocumentSchema=z.object({
+ application_number:z.string().trim().toUpperCase().regex(/^SPMB-[0-9]{4}-[0-9]{6}$/),
+ tracking_token:z.string().trim().toLowerCase().regex(/^[0-9a-f]{64}$/),
+ document_type:z.enum(["identity_card","family_card","birth_certificate","diploma","photo","other"])
+});
 export const admissionDocumentDeleteSchema=z.object({
  document_id:z.string().uuid()
 });

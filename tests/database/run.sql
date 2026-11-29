@@ -32,6 +32,7 @@
 \i supabase/migrations/20261129130000_admissions_status_history.sql
 \i supabase/migrations/20261129140000_admissions_rate_limits.sql
 \i supabase/migrations/20261129150000_admissions_rate_limit_cleanup.sql
+\i supabase/migrations/20261129160000_admissions_applicant_document_upload.sql
 
 \echo '3. Seed deterministic reference rows'
 insert into public.users (id) values
@@ -1991,5 +1992,91 @@ begin
   end if;
 end;
 $admission_rate_limit_cleanup_verify$;
+
+
+
+
+\echo '18. Verify applicant document upload requires tracking token and one-time private storage authorization'
+reset role;
+select encode(extensions.gen_random_bytes(32),'hex') as applicant_upload_token \gset
+insert into public.admission_applications(
+ id,application_number,full_name,gender,birth_place,birth_date,origin_school,address,
+ guardian_name,guardian_phone,tracking_token_hash,status
+) values (
+ '90000000-0000-4000-8000-000000000001','SPMB-2099-000001','Calon Siswa Upload','male',
+ 'Bekasi','2010-01-01','SMP Uji','Jalan Uji nomor 1','Wali Uji','081234567890',
+ extensions.digest(convert_to(:'applicant_upload_token','UTF8'),'sha256'),'submitted'
+);
+
+select set_config('request.jwt.claim.sub','',false);
+set role anon;
+do $applicant_upload_denied$
+begin
+ begin
+  perform public.create_admission_document_upload(
+   'SPMB-2099-000001',repeat('e',64),'family_card','pdf'
+  );
+  raise exception 'Wrong tracking token unexpectedly created an upload authorization';
+ exception when insufficient_privilege then null;
+ end;
+end
+$applicant_upload_denied$;
+select public.create_admission_document_upload(
+ 'SPMB-2099-000001',:'applicant_upload_token','family_card','pdf'
+) as applicant_upload_path \gset
+select set_config('test.applicant_upload_path', :'applicant_upload_path', false);
+select set_config('test.applicant_upload_token', :'applicant_upload_token', false);
+
+insert into storage.objects(bucket_id,name,metadata)
+values('admission-docs',:'applicant_upload_path','{"mimetype":"application/pdf","size":12345}'::jsonb);
+
+select public.finalize_admission_document_upload(
+ 'SPMB-2099-000001',:'applicant_upload_token',:'applicant_upload_path','application/pdf',12345
+);
+do $applicant_upload_denied$
+begin
+ begin
+  perform public.finalize_admission_document_upload(
+   'SPMB-2099-000001',current_setting('test.applicant_upload_token'),current_setting('test.applicant_upload_path'),'application/pdf',12345
+  );
+  raise exception 'One-time upload authorization unexpectedly finalized twice';
+ exception when insufficient_privilege then null;
+ end;
+end
+$applicant_upload_denied$;
+reset role;
+
+do $applicant_upload_assertions$
+declare
+ v_path text := current_setting('test.applicant_upload_path',true);
+begin
+ if not exists (
+  select 1 from public.admission_documents d
+  where d.application_id='90000000-0000-4000-8000-000000000001'
+    and d.document_type='family_card' and d.mime_type='application/pdf'
+    and d.size_bytes=12345 and d.uploaded_by is null
+ ) then
+  raise exception 'Applicant upload metadata was not finalized as an unowned private document';
+ end if;
+ if has_table_privilege('anon','public.admission_documents','select')
+   or has_table_privilege('anon','public.admission_documents','insert')
+   or has_table_privilege('anon','public.admission_document_upload_authorizations','select') then
+  raise exception 'Anonymous role unexpectedly has direct access to applicant document metadata or authorizations';
+ end if;
+ if not has_function_privilege('anon','public.create_admission_document_upload(text,text,text,text)','execute')
+   or not has_function_privilege('anon','public.finalize_admission_document_upload(text,text,text,text,integer)','execute') then
+  raise exception 'Anonymous applicant upload RPC permissions are missing';
+ end if;
+ if exists (
+  select 1 from storage.objects o
+  where o.bucket_id='admission-docs'
+    and not exists(select 1 from public.admission_documents d where d.object_path=o.name)
+    and not exists(select 1 from public.admission_document_upload_authorizations u where u.object_path=o.name)
+ ) then
+  raise exception 'Unexpected unregistered document object in the private bucket fixture';
+ end if;
+end
+$applicant_upload_assertions$;
+reset role;
 
 \echo 'Database migration assertions passed.'

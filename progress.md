@@ -3016,3 +3016,13 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Halaman admin menampilkan kontrol hapus hanya untuk petugas berizin dan membatasi query dokumen pada 200 pengajuan yang sedang ditampilkan.
 - Menambahkan validasi UUID dan regression tests. Tidak ada migration baru atau perubahan Supabase production.
 - Browser QA hapus dokumen dan verifikasi RLS tetap menunggu CI serta preview.
+
+
+## 2026-11-29 — PR #56: unggah dokumen mandiri pendaftar PPDB
+- Menambahkan unggah dokumen opsional langsung pada formulir publik PPDB dan unggah susulan/perbaikan dari halaman pelacakan setelah nomor pendaftaran + token rahasia berhasil diverifikasi.
+- Dokumen tetap berada di bucket privat. RPC database menerbitkan path acak sekali pakai yang kedaluwarsa dalam 15 menit; finalisasi mengikat objek ke pendaftaran setelah metadata Storage diverifikasi. Metadata pendaftar tidak dapat dibaca langsung oleh anon.
+- Validasi server memeriksa signature PDF/JPG/PNG/WEBP dan batas 2 MB; batas database membatasi maksimal 12 dokumen per pendaftaran, 3 per jenis, serta 3 otorisasi unggah tertunda.
+- Menambahkan pengujian database untuk token salah, finalisasi satu kali, metadata privat, dan permission; unit test skema upload juga ditambahkan.
+- Memperbesar dan memperjelas tombol pilih file di formulir pendaftar, halaman pelacakan, serta dashboard admin.
+- CI #512 pada commit `951fb802` hijau (check/build dan database-tests). Migration baru hanya berada di branch PR; tidak ada perubahan Supabase production. Setelah merge, rekonsiliasi migration history, pastikan backup, dan minta persetujuan eksplisit sebelum deploy.
+- Browser QA alur unggah awal, unggah susulan, signed URL petugas, dan tampilan mobile menunggu preview deployment.

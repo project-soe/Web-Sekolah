@@ -5,8 +5,41 @@ import {logActivity} from "@/lib/activity/log";
 import {getSession} from "@/lib/auth/session";
 import {can} from "@/lib/rbac/access";
 import {createClient} from "@/lib/supabase/server";
-import {admissionApplicationSchema,admissionStatusSchema,admissionTrackingSchema,admissionDocumentSchema,admissionDocumentDeleteSchema} from "./schema";
+import {admissionApplicationSchema,admissionStatusSchema,admissionTrackingSchema,admissionDocumentSchema,admissionDocumentDeleteSchema,applicantAdmissionDocumentSchema} from "./schema";
 import {validateUpload,randomObjectPath} from "@/lib/storage/validate";
+
+const applicantDocumentTypes=["identity_card","family_card","birth_certificate","diploma","photo","other"] as const;
+async function storeApplicantDocument(
+ db:Awaited<ReturnType<typeof createClient>>,
+ applicationNumber:string,
+ trackingToken:string,
+ documentType:typeof applicantDocumentTypes[number],
+ file:File
+):Promise<boolean>{
+ const bytes=new Uint8Array(await file.arrayBuffer());
+ const checked=validateUpload("admissionDocs",{size:file.size,declaredMime:file.type,head:bytes.subarray(0,16)});
+ if(!checked.ok)return false;
+ const {data:path,error:authorizationError}=await db.rpc("create_admission_document_upload",{
+  p_application_number:applicationNumber,p_tracking_token:trackingToken,
+  p_document_type:documentType,p_extension:checked.ext
+ });
+ if(authorizationError||typeof path!=="string")return false;
+ const {error:uploadError}=await db.storage.from("admission-docs").upload(path,file,{contentType:checked.mime,upsert:false});
+ if(uploadError){
+  await db.storage.from("admission-docs").remove([path]);
+  return false;
+ }
+ const {error:finalizeError}=await db.rpc("finalize_admission_document_upload",{
+  p_application_number:applicationNumber,p_tracking_token:trackingToken,
+  p_object_path:path,p_mime_type:checked.mime,p_size_bytes:file.size
+ });
+ if(finalizeError){
+  await db.storage.from("admission-docs").remove([path]);
+  return false;
+ }
+ return true;
+}
+
 export async function submitAdmission(formData:FormData):Promise<void>{
  const parsed=admissionApplicationSchema.safeParse(Object.fromEntries(formData.entries()));
  if(!parsed.success) redirect("/ppdb?error=validasi");
@@ -16,7 +49,19 @@ export async function submitAdmission(formData:FormData):Promise<void>{
  const db=await createClient();
  const {data,error}=await db.rpc("submit_admission_application",{p_full_name:v.full_name,p_gender:v.gender,p_birth_place:v.birth_place,p_birth_date:v.birth_date,p_origin_school:v.origin_school,p_address:v.address,p_guardian_name:v.guardian_name,p_guardian_phone:v.guardian_phone,p_email:v.email||null,p_department_id:v.department_id||null,p_tracking_token:trackingToken});
  if(error||typeof data!=="string"){console.error("public_admission_submit_failed",error?.code??"invalid_result");redirect(error?.code==="55000"?"/ppdb?error=ditutup":error?.code==="P0001"?"/ppdb?error=terlalu_banyak":"/ppdb?error=kirim");}
- redirect("/ppdb?submitted=1&number="+encodeURIComponent(data)+"#token="+trackingToken);
+ const uploadFields=[
+  ["document_identity_card","identity_card"],["document_family_card","family_card"],
+  ["document_birth_certificate","birth_certificate"],["document_diploma","diploma"],
+  ["document_photo","photo"],["document_other","other"]
+ ] as const;
+ let uploadFailed=false;
+ for(const [field,type] of uploadFields){
+  const file=formData.get(field);
+  if(file instanceof File&&file.size>0){
+   if(!await storeApplicantDocument(db,data,trackingToken,type,file))uploadFailed=true;
+  }
+ }
+ redirect("/ppdb?submitted=1&number="+encodeURIComponent(data)+(uploadFailed?"&upload=failed":"")+"#token="+trackingToken);
 }
 
 export async function trackAdmission(formData:FormData):Promise<{ok:true;applicationNumber:string;status:string;createdAt:string;statusHistory:{status:string;createdAt:string}[]}|{ok:false;rateLimited?:boolean}>{
@@ -36,6 +81,23 @@ export async function trackAdmission(formData:FormData):Promise<{ok:true;applica
   return [{status:item.status,createdAt:item.created_at}];
  });
  return {ok:true,applicationNumber:data.application_number,status:data.status,createdAt:data.created_at,statusHistory};
+}
+
+
+export async function uploadApplicantAdmissionDocument(formData:FormData):Promise<{ok:boolean;message?:string}>{
+ const parsed=applicantAdmissionDocumentSchema.safeParse({
+  application_number:formData.get("application_number"),
+  tracking_token:formData.get("tracking_token"),
+  document_type:formData.get("document_type")
+ });
+ if(!parsed.success)return {ok:false,message:"Data pelacakan atau jenis dokumen tidak valid."};
+ const file=formData.get("file");
+ if(!(file instanceof File)||file.size<=0)return {ok:false,message:"Pilih file dokumen terlebih dahulu."};
+ const db=await createClient();
+ const ok=await storeApplicantDocument(db,parsed.data.application_number,parsed.data.tracking_token,parsed.data.document_type,file);
+ if(!ok)return {ok:false,message:"Dokumen gagal diunggah. Periksa format dan ukuran file, atau coba lagi."};
+ revalidatePath("/ppdb/lacak");
+ return {ok:true,message:"Dokumen berhasil diunggah dan menunggu pemeriksaan petugas."};
 }
 
 export async function saveAdmissionsSettings(formData:FormData):Promise<void>{

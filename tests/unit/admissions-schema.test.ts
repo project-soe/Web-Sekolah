@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {admissionApplicationSchema,admissionStatusSchema,admissionTrackingSchema,admissionDocumentSchema,admissionDocumentDeleteSchema} from "@/features/admissions/schema";
+import {admissionApplicationSchema,admissionStatusSchema,admissionTrackingSchema,admissionDocumentSchema,admissionDocumentDeleteSchema,applicantAdmissionDocumentSchema} from "@/features/admissions/schema";
 const valid={full_name:"Calon Siswa",gender:"male",birth_place:"Depok",birth_date:"2010-01-01",origin_school:"SMP Negeri 1",address:"Jalan Merdeka nomor 1",guardian_name:"Orang Tua",guardian_phone:"081234567890",email:"",department_id:"",website:"",consent:"on"};
 describe("admissionApplicationSchema",()=>{
  it("accepts a valid application",()=>expect(admissionApplicationSchema.safeParse(valid).success).toBe(true));
@@ -34,5 +34,17 @@ describe("admissionDocumentDeleteSchema",()=>{
  });
  it("rejects malformed document IDs",()=>{
   expect(admissionDocumentDeleteSchema.safeParse({document_id:"not-a-uuid"}).success).toBe(false);
+ });
+});
+
+describe("applicantAdmissionDocumentSchema",()=>{
+ const valid={application_number:"SPMB-2026-000001",tracking_token:"a".repeat(64),document_type:"family_card"};
+ it("accepts verified tracking credentials and supported document types",()=>{
+  expect(applicantAdmissionDocumentSchema.safeParse(valid).success).toBe(true);
+ });
+ it("rejects malformed credentials and unsupported document types",()=>{
+  expect(applicantAdmissionDocumentSchema.safeParse({...valid,tracking_token:"short"}).success).toBe(false);
+  expect(applicantAdmissionDocumentSchema.safeParse({...valid,application_number:"wrong"}).success).toBe(false);
+  expect(applicantAdmissionDocumentSchema.safeParse({...valid,document_type:"executable"}).success).toBe(false);
  });
 });
