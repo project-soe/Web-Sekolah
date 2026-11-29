@@ -1,3 +1,9 @@
+## 2026-11-29 — PPDB: regression coverage database dan guard alur status
+- Audit setelah PR #48 menemukan migration intake PPDB belum tercantum pada `tests/database/run.sql`; CI database sebelumnya belum benar-benar menerapkan migration tersebut.
+- Menambahkan migration PPDB dan migration guard status ke database test runner, serta melengkapi fixture `departments.is_published` agar sesuai kontrak migration aplikasi.
+- Regression assertions mencakup status tertutup secara default, submit publik hanya melalui RPC, privasi tabel pendaftar, hak verifikasi terpisah dari keputusan akhir, urutan submitted → verified → accepted/rejected/waitlisted, dan larangan mengubah status terminal.
+- Tidak ada perubahan Supabase production. Browser QA buka/tutup pendaftaran, submit publik, daftar admin, dan perubahan status tetap menunggu konfirmasi pengguna.
+
 ## 2026-11-28 — PR #47 merged; PPDB online intake tahap pertama
 - PR #47 regression tests penanganan count dashboard sudah merged setelah pengguna mengonfirmasi CI hijau.
 - Tahap berikutnya membangun intake PPDB/SPMB: pendaftaran publik tertutup secara default, dibuka melalui pengaturan petugas, data privat hanya dapat dibaca petugas berizin, dan status pengajuan dikelola dari dashboard.

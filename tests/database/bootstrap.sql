@@ -78,7 +78,8 @@ create table public.user_roles (
 
 create table public.departments (
   id uuid primary key,
-  name text
+  name text,
+  is_published boolean not null default true
 );
 
 create table public.teachers (
