@@ -87,7 +87,7 @@ set search_path = ''
 as $$
 declare
   app public.admission_applications%rowtype;
-  authorization public.admission_document_upload_authorizations%rowtype;
+  upload_auth public.admission_document_upload_authorizations%rowtype;
 begin
   if p_application_number is null or p_application_number !~ '^SPMB-[0-9]{4}-[0-9]{6}$'
     or p_tracking_token is null or p_tracking_token !~ '^[0-9a-f]{64}$'
@@ -106,7 +106,7 @@ begin
     raise exception 'Akses unggah tidak diizinkan' using errcode = '42501';
   end if;
 
-  select * into authorization
+  select * into upload_auth
   from public.admission_document_upload_authorizations u
   where u.application_id = app.id
     and u.object_path = p_object_path
@@ -130,11 +130,11 @@ begin
   insert into public.admission_documents(
     application_id,document_type,object_path,mime_type,size_bytes,uploaded_by
   ) values (
-    app.id,authorization.document_type,p_object_path,p_mime_type,p_size_bytes,null
+    app.id,upload_auth.document_type,p_object_path,p_mime_type,p_size_bytes,null
   );
   update public.admission_document_upload_authorizations
   set used_at = now()
-  where id = authorization.id;
+  where id = upload_auth.id;
   return true;
 end;
 $$;
@@ -287,7 +287,7 @@ set search_path = ''
 as $$
 declare
   app public.admission_applications%rowtype;
-  authorization public.admission_document_upload_authorizations%rowtype;
+  upload_auth public.admission_document_upload_authorizations%rowtype;
 begin
   if p_application_number is null or p_application_number !~ '^SPMB-[0-9]{4}-[0-9]{6}$'
     or p_tracking_token is null or p_tracking_token !~ '^[0-9a-f]{64}$'
@@ -306,7 +306,7 @@ begin
     raise exception 'Akses unggah tidak diizinkan' using errcode = '42501';
   end if;
 
-  select * into authorization
+  select * into upload_auth
   from public.admission_document_upload_authorizations u
   where u.application_id = app.id
     and u.object_path = p_object_path
@@ -330,11 +330,11 @@ begin
   insert into public.admission_documents(
     application_id,document_type,object_path,mime_type,size_bytes,uploaded_by
   ) values (
-    app.id,authorization.document_type,p_object_path,p_mime_type,p_size_bytes,null
+    app.id,upload_auth.document_type,p_object_path,p_mime_type,p_size_bytes,null
   );
   update public.admission_document_upload_authorizations
   set used_at = now()
-  where id = authorization.id;
+  where id = upload_auth.id;
   return true;
 end;
 $$;
