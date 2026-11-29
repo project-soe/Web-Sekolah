@@ -1,3 +1,10 @@
+## 2026-11-29 — PPDB: pelacakan status mandiri dengan token privat
+- Menambahkan kredensial pelacakan acak 256-bit untuk setiap pengajuan; token mentah hanya tampil sekali di halaman konfirmasi, disimpan di URL fragment sementara, lalu dihapus dari address bar setelah dibaca browser.
+- Database hanya menyimpan SHA-256 digest token; RPC pelacakan publik memverifikasi nomor+token dan hanya mengembalikan nomor pendaftaran, status, serta timestamp tanpa nama, kontak wali, alamat, atau catatan internal.
+- Menambahkan halaman publik `/ppdb/lacak` dengan input token bertipe password dan hasil status yang hanya dirender setelah RPC berhasil; status tidak dapat dipalsukan melalui query URL.
+- Menambahkan migration dan regression tests database/unit. Tidak ada perubahan Supabase production; migration tetap menunggu jalur deployment resmi.
+- Browser QA belum dilakukan dan tetap menjadi verifikasi setelah PR.
+
 ## 2026-11-29 — PPDB: regression coverage database dan guard alur status
 - Audit setelah PR #48 menemukan migration intake PPDB belum tercantum pada `tests/database/run.sql`; CI database sebelumnya belum benar-benar menerapkan migration tersebut.
 - Menambahkan migration PPDB dan migration guard status ke database test runner, serta melengkapi fixture `departments.is_published` agar sesuai kontrak migration aplikasi.
