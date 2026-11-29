@@ -1669,7 +1669,7 @@ begin
   if not has_function_privilege('anon','public.submit_admission_application(text,text,text,date,text,text,text,text,text,uuid)','execute') then
     raise exception 'Anonymous role is missing the public admission submission RPC';
   end if;
-  if has_table_privilege('anon','public.admissions_settings','select') is false then
+  if has_column_privilege('anon','public.admissions_settings','is_open','select') is false then
     raise exception 'Anonymous role cannot read public admission window settings';
   end if;
   if (select is_open from public.admissions_settings where id=true) is distinct from false then
@@ -1734,17 +1734,26 @@ begin
 end;
 $admissions_verify$;
 reset role;
+insert into public.admission_applications(
+  application_number,full_name,gender,birth_place,birth_date,origin_school,address,guardian_name,guardian_phone
+) values (
+  'SPMB-TEST-SECOND','Calon Siswa Kedua','female','Bekasi','2010-02-01','SMP Uji',
+  'Jalan Pengujian nomor 2','Orang Tua Kedua','081234567891'
+);
 
 select set_config('request.jwt.claim.sub','50000000-0000-4000-8000-000000000002',false);
 select set_config('test.permissions','admissions:view,admissions:decide',false);
 set role authenticated;
 do $admissions_decide$
-declare application_id uuid := current_setting('test.admission_application_id')::uuid;
+declare
+  application_id uuid := current_setting('test.admission_application_id')::uuid;
+  unverified_id uuid;
 begin
+  select id into unverified_id from public.admission_applications where application_number='SPMB-TEST-SECOND';
   begin
-    update public.admission_applications set status='rejected'
-    where id=application_id;
-    raise exception 'Decision-maker skipped verification unexpectedly';
+    update public.admission_applications set status='accepted'
+    where id=unverified_id;
+    raise exception 'Decision-maker accepted an unverified application';
   exception when check_violation then null;
   end;
   update public.admission_applications set status='accepted'
