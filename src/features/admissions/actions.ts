@@ -5,7 +5,8 @@ import {logActivity} from "@/lib/activity/log";
 import {getSession} from "@/lib/auth/session";
 import {can} from "@/lib/rbac/access";
 import {createClient} from "@/lib/supabase/server";
-import {admissionApplicationSchema,admissionStatusSchema,admissionTrackingSchema} from "./schema";
+import {admissionApplicationSchema,admissionStatusSchema,admissionTrackingSchema,admissionDocumentSchema} from "./schema";
+import {validateUpload,randomObjectPath} from "@/lib/storage/validate";
 export async function submitAdmission(formData:FormData):Promise<void>{
  const parsed=admissionApplicationSchema.safeParse(Object.fromEntries(formData.entries()));
  if(!parsed.success) redirect("/ppdb?error=validasi");
@@ -49,4 +50,46 @@ export async function updateAdmissionStatus(formData:FormData):Promise<void>{
  if(error){console.error("admission_status_update_failed",error.code);redirect("/admin/ppdb?error=simpan");}
  await logActivity(db,{action:"status_change",module:"admissions",entityType:"admission_application",entityId:parsed.data.id,summary:"Memperbarui status pengajuan PPDB",changes:{from:old.status,to:parsed.data.status}});
  revalidatePath("/admin/ppdb");redirect("/admin/ppdb?saved=status");
+}
+
+export async function uploadAdmissionDocument(formData:FormData):Promise<void>{
+ const parsed=admissionDocumentSchema.safeParse({
+  application_id:formData.get("application_id"),
+  document_type:formData.get("document_type")
+ });
+ if(!parsed.success)redirect("/admin/ppdb?error=validasi");
+ const session=await getSession();
+ if(!session)redirect("/login");
+ if(!can(session.access,"admissions:documents")||!can(session.access,"admissions:view"))
+  redirect("/admin/ppdb?error=akses");
+ const file=formData.get("file");
+ if(!(file instanceof File)||file.size<=0)redirect("/admin/ppdb?error=dokumen");
+ const buffer=await file.arrayBuffer();
+ const bytes=new Uint8Array(buffer);
+ const checked=validateUpload("admissionDocs",{
+  size:file.size,declaredMime:file.type,head:bytes.subarray(0,16)
+ });
+ if(!checked.ok)redirect("/admin/ppdb?error=dokumen");
+ const db=await createClient();
+ const {data:application,error:applicationError}=await db.from("admission_applications")
+  .select("id,application_number").eq("id",parsed.data.application_id).maybeSingle();
+ if(applicationError||!application)redirect("/admin/ppdb?error=tidak_ditemukan");
+ const objectPath=randomObjectPath(application.id,checked.ext);
+ const {error:uploadError}=await db.storage.from("admission-docs").upload(objectPath,file,{
+  contentType:checked.mime,upsert:false
+ });
+ if(uploadError){console.error("admission_document_upload_failed",uploadError.message);redirect("/admin/ppdb?error=unggah");}
+ const {error:recordError}=await db.from("admission_documents").insert({
+  application_id:application.id,document_type:parsed.data.document_type,
+  object_path:objectPath,mime_type:checked.mime,size_bytes:file.size,uploaded_by:session.userId
+ });
+ if(recordError){
+  await db.storage.from("admission-docs").remove([objectPath]);
+  console.error("admission_document_record_failed",recordError.code);
+  redirect("/admin/ppdb?error=simpan");
+ }
+ await logActivity(db,{action:"upload",module:"admissions",entityType:"admission_document",entityId:application.id,
+  summary:"Mengunggah dokumen pengajuan PPDB",changes:{application_number:application.application_number,document_type:parsed.data.document_type,mime_type:checked.mime,size_bytes:file.size}});
+ revalidatePath("/admin/ppdb");
+ redirect("/admin/ppdb?saved=document");
 }
