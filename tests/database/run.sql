@@ -2004,7 +2004,7 @@ insert into public.admission_applications(
 ) values (
  '90000000-0000-4000-8000-000000000001','SPMB-2099-000001','Calon Siswa Upload','male',
  'Bekasi','2010-01-01','SMP Uji','Jalan Uji nomor 1','Wali Uji','081234567890',
- extensions.digest(convert_to(repeat('a',64),'UTF8'),'sha256'),'submitted'
+ extensions.digest(convert_to(repeat('f',64),'UTF8'),'sha256'),'submitted'
 );
 
 select set_config('request.jwt.claim.sub','',false);
@@ -2013,7 +2013,7 @@ do $applicant_upload_denied$
 begin
  begin
   perform public.create_admission_document_upload(
-   'SPMB-2099-000001',repeat('b',64),'family_card','pdf'
+   'SPMB-2099-000001',repeat('e',64),'family_card','pdf'
   );
   raise exception 'Wrong tracking token unexpectedly created an upload authorization';
  exception when insufficient_privilege then null;
@@ -2021,7 +2021,7 @@ begin
 end
 $applicant_upload_denied$;
 select public.create_admission_document_upload(
- 'SPMB-2099-000001',repeat('a',64),'family_card','pdf'
+ 'SPMB-2099-000001',repeat('f',64),'family_card','pdf'
 ) as applicant_upload_path \gset
 select set_config('test.applicant_upload_path', :'applicant_upload_path', false);
 
@@ -2029,13 +2029,13 @@ insert into storage.objects(bucket_id,name,metadata)
 values('admission-docs',:'applicant_upload_path','{"mimetype":"application/pdf","size":12345}'::jsonb);
 
 select public.finalize_admission_document_upload(
- 'SPMB-2099-000001',repeat('a',64),:'applicant_upload_path','application/pdf',12345
+ 'SPMB-2099-000001',repeat('f',64),:'applicant_upload_path','application/pdf',12345
 );
 do $applicant_upload_denied$
 begin
  begin
   perform public.finalize_admission_document_upload(
-   'SPMB-2099-000001',repeat('a',64),current_setting('test.applicant_upload_path'),'application/pdf',12345
+   'SPMB-2099-000001',repeat('f',64),current_setting('test.applicant_upload_path'),'application/pdf',12345
   );
   raise exception 'One-time upload authorization unexpectedly finalized twice';
  exception when insufficient_privilege then null;
