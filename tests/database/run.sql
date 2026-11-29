@@ -1719,6 +1719,10 @@ begin
  if result ? 'full_name' or result ? 'guardian_phone' or result ? 'admin_notes' then
   raise exception 'Public tracking RPC exposed private applicant or admin data';
  end if;
+ if jsonb_typeof(result->'status_history') <> 'array' or jsonb_array_length(result->'status_history') <> 1
+   or result->'status_history'->0->>'status' <> 'submitted' then
+  raise exception 'Public tracking RPC did not return the initial submitted status event';
+ end if;
  if public.track_admission_application(app_no,repeat('b',64)) is not null then
   raise exception 'Incorrect tracking token unexpectedly returned an application';
  end if;
@@ -1807,7 +1811,22 @@ $admissions_decide$;
 reset role;
 
 
-\echo '12. Verify private PPDB document metadata permissions'
+\echo 'do $admission_status_history$
+declare app_id uuid := current_setting('test.admission_application_id')::uuid; history jsonb;
+begin
+ if has_table_privilege('anon','public.admission_status_events','select')
+   or has_table_privilege('authenticated','public.admission_status_events','select') then
+  raise exception 'PPDB status history table is directly readable';
+ end if;
+ select jsonb_agg(status order by created_at,id) into history
+ from public.admission_status_events where application_id=app_id;
+ if history <> '["submitted","verified","accepted"]'::jsonb then
+  raise exception 'Expected submitted -> verified -> accepted history, got %',history;
+ end if;
+end;
+$admission_status_history$;
+
+12. Verify private PPDB document metadata permissions'
 select set_config('request.jwt.claim.sub','50000000-0000-4000-8000-000000000001',false);
 select set_config('test.permissions','admissions:view,admissions:documents',false);
 set role authenticated;
