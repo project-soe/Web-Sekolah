@@ -19,15 +19,22 @@ export async function submitAdmission(formData:FormData):Promise<void>{
  redirect("/ppdb?submitted=1&number="+encodeURIComponent(data)+"#token="+trackingToken);
 }
 
-export async function trackAdmission(formData:FormData):Promise<{ok:true;applicationNumber:string;status:string;createdAt:string}|{ok:false}>{
+export async function trackAdmission(formData:FormData):Promise<{ok:true;applicationNumber:string;status:string;createdAt:string;statusHistory:{status:string;createdAt:string}[]}|{ok:false}>{
  const parsed=admissionTrackingSchema.safeParse(Object.fromEntries(formData.entries()));
  if(!parsed.success)return {ok:false};
  const {application_number:applicationNumber,tracking_token:trackingToken}=parsed.data;
  const db=await createClient();
  const {data,error}=await db.rpc("track_admission_application",{p_application_number:applicationNumber,p_tracking_token:trackingToken});
- if(error||!data||typeof data!=="object"||!["submitted","verified","accepted","rejected","waitlisted"].includes(data.status))
-  return {ok:false};
- return {ok:true,applicationNumber:data.application_number,status:data.status,createdAt:data.created_at};
+ if(error||!data||typeof data!=="object"||!["submitted","verified","accepted","rejected","waitlisted"].includes(data.status)
+  ||!Array.isArray(data.status_history)) return {ok:false};
+ const statusHistory=data.status_history.flatMap((event:unknown)=>{
+  if(!event||typeof event!=="object")return [];
+  const item=event as {status?:unknown;created_at?:unknown};
+  if(typeof item.status!=="string"||!["submitted","verified","accepted","rejected","waitlisted"].includes(item.status)
+   ||typeof item.created_at!=="string"||!Number.isFinite(Date.parse(item.created_at)))return [];
+  return [{status:item.status,createdAt:item.created_at}];
+ });
+ return {ok:true,applicationNumber:data.application_number,status:data.status,createdAt:data.created_at,statusHistory};
 }
 
 export async function saveAdmissionsSettings(formData:FormData):Promise<void>{
