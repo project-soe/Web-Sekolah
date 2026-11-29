@@ -1723,6 +1723,23 @@ begin
   end;
 end;
 $admissions_phone_throttle$;
+-- The same network is limited independently of the supplied guardian phone.
+select public.submit_admission_application(
+  'Calon Siswa Uji Lima','male','Bekasi','2010-01-05','SMP Uji',
+  'Jalan Pengujian nomor 5','Orang Tua Lima','081234567895',null,null,repeat('f',64)
+);
+do $admissions_ip_throttle$
+begin
+  begin
+    perform public.submit_admission_application(
+      'Calon Siswa Uji Enam','male','Bekasi','2010-01-06','SMP Uji',
+      'Jalan Pengujian nomor 6','Orang Tua Enam','081234567896',null,null,repeat('1',64)
+    );
+    raise exception 'Sixth submission from one IP unexpectedly succeeded' using errcode='XX000';
+  exception when sqlstate 'P0001' then null;
+  end;
+end;
+$admissions_ip_throttle$;
 do $admissions_anon_read$
 begin
   begin
@@ -1772,6 +1789,18 @@ begin
  end;
 end;
 $admissions_tracking$;
+select set_config('request.headers','{}',false);
+do $admissions_missing_ip$
+begin
+  begin
+    perform public.track_admission_application(
+      'SPMB-'||to_char(now() at time zone 'Asia/Jakarta','YYYY')||'-000001',repeat('a',64)
+    );
+    raise exception 'Tracking RPC unexpectedly proceeded without ingress IP context' using errcode='XX000';
+  exception when sqlstate '42501' then null;
+  end;
+end;
+$admissions_missing_ip$;
 reset role;
 do $admissions_token_storage$
 begin
