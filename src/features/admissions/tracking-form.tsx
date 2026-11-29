@@ -7,11 +7,20 @@ const labels:Record<string,string>={submitted:"Pengajuan diterima",verified:"Ber
 type TrackingResult={ok:true;applicationNumber:string;status:string;createdAt:string;statusHistory:{status:string;createdAt:string}[]}|{ok:false;rateLimited?:boolean}|null;
 export function TrackingForm(){
  const [result,setResult]=useState<TrackingResult>(null);
- const [loading,setLoading]=useState(false);\n const [credentials,setCredentials]=useState<{applicationNumber:string;trackingToken:string}|null>(null);\n const [uploadResult,setUploadResult]=useState<{ok:boolean;message?:string}|null>(null);\n const [uploading,setUploading]=useState(false);
+ const [loading,setLoading]=useState(false);
+ const [credentials,setCredentials]=useState<{applicationNumber:string;trackingToken:string}|null>(null);
+ const [uploadResult,setUploadResult]=useState<{ok:boolean;message?:string}|null>(null);
+ const [uploading,setUploading]=useState(false);
  async function submit(formData:FormData){
   setLoading(true);
-  try{setResult(await trackAdmission(formData));}
-  finally{setLoading(false);}
+  try{
+   const applicationNumber=String(formData.get("application_number")??"").trim().toUpperCase();
+   const trackingToken=String(formData.get("tracking_token")??"").trim().toLowerCase();
+   const next=await trackAdmission(formData);
+   setResult(next);
+   setCredentials(next.ok?{applicationNumber,trackingToken}:null);
+   setUploadResult(null);
+  }finally{setLoading(false);}
  }
  const date=result?.ok&&Number.isFinite(Date.parse(result.createdAt))?new Date(result.createdAt).toLocaleString("id-ID",{dateStyle:"long",timeStyle:"short",timeZone:"Asia/Jakarta"}):null;
  return <div className="mt-6">
