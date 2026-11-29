@@ -190,6 +190,8 @@ create policy admission_docs_applicant_insert on storage.objects
   with check (
     bucket_id = 'admission-docs'
     and public.can_upload_admission_document(name)
+    and (metadata ->> 'size')::bigint between 1 and 2097152
+    and metadata ->> 'mimetype' in ('application/pdf','image/jpeg','image/png','image/webp')
   );
 
 drop policy if exists admission_docs_applicant_cleanup on storage.objects;
