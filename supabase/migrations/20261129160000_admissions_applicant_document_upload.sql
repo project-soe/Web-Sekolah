@@ -118,7 +118,11 @@ begin
   end if;
   if not exists (
     select 1 from storage.objects o
-    where o.bucket_id = 'admission-docs' and o.name = p_object_path
+    where o.bucket_id = 'admission-docs'
+      and o.name = p_object_path
+      and o.metadata ->> 'mimetype' = p_mime_type
+      and (o.metadata ->> 'size')::bigint = p_size_bytes
+      and (o.metadata ->> 'size')::bigint between 1 and 2097152
   ) then
     raise exception 'File belum tersedia di penyimpanan' using errcode = 'P0002';
   end if;
