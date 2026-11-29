@@ -38,8 +38,8 @@ declare
 begin
   if p_application_number is null or p_application_number !~ '^SPMB-[0-9]{4}-[0-9]{6}$'
     or p_tracking_token is null or p_tracking_token !~ '^[0-9a-f]{64}$'
-    or p_document_type not in ('identity_card','family_card','birth_certificate','diploma','photo','other')
-    or p_extension not in ('pdf','jpg','png','webp') then
+    or p_document_type is null or p_document_type not in ('identity_card','family_card','birth_certificate','diploma','photo','other')
+    or p_extension is null or p_extension not in ('pdf','jpg','png','webp') then
     raise exception 'Data unggah tidak valid' using errcode = '22023';
   end if;
 
@@ -92,7 +92,7 @@ begin
   if p_application_number is null or p_application_number !~ '^SPMB-[0-9]{4}-[0-9]{6}$'
     or p_tracking_token is null or p_tracking_token !~ '^[0-9a-f]{64}$'
     or p_object_path is null
-    or p_mime_type not in ('application/pdf','image/jpeg','image/png','image/webp')
+    or p_mime_type is null or p_mime_type not in ('application/pdf','image/jpeg','image/png','image/webp')
     or p_size_bytes is null or p_size_bytes not between 1 and 2097152 then
     raise exception 'Data dokumen tidak valid' using errcode = '22023';
   end if;
@@ -172,6 +172,11 @@ grant execute on function public.create_admission_document_upload(text,text,text
 grant execute on function public.finalize_admission_document_upload(text,text,text,text,integer) to anon, authenticated;
 grant execute on function public.can_upload_admission_document(text) to anon, authenticated;
 grant execute on function public.can_cleanup_admission_document_upload(text) to anon, authenticated;
+
+-- Storage object writes are granted at SQL level but remain constrained by the
+-- exact-path RLS policies below and the existing private bucket configuration.
+grant usage on schema storage to anon;
+grant insert, delete on storage.objects to anon, authenticated;
 
 -- Applicant can upload only the exact random path authorized for their token.
 -- Anonymous users receive no SELECT, UPDATE, or public URL access.
