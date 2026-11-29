@@ -1726,6 +1726,16 @@ begin
   if (select status from public.admission_applications where id=application_id) <> 'verified' then
     raise exception 'Rejected verifier decision changed the application status';
   end if;
+  update public.admission_applications
+    set admin_notes='Catatan verifikasi', reviewed_by='50000000-0000-4000-8000-000000000002',
+        reviewed_at='2000-01-01T00:00:00Z'
+    where id=application_id;
+  if (select reviewed_by from public.admission_applications where id=application_id)
+      <> '50000000-0000-4000-8000-000000000001'::uuid
+    or (select reviewed_at from public.admission_applications where id=application_id)
+      = '2000-01-01T00:00:00Z'::timestamptz then
+    raise exception 'Verifier spoofed database-owned review metadata';
+  end if;
   perform set_config('test.admission_application_id',application_id::text,false);
 end;
 $admissions_verify$;
