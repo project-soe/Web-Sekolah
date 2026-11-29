@@ -27,3 +27,12 @@ describe("admissionDocumentSchema",()=>{
   expect(admissionDocumentSchema.safeParse({application_id:"invalid",document_type:"family_card"}).success).toBe(false);
  });
 });
+
+describe("admissionDocumentDeleteSchema",()=>{
+ it("accepts a valid document UUID",()=>{
+  expect(admissionDocumentDeleteSchema.safeParse({document_id:"11111111-1111-4111-8111-111111111111"}).success).toBe(true);
+ });
+ it("rejects malformed document IDs",()=>{
+  expect(admissionDocumentDeleteSchema.safeParse({document_id:"not-a-uuid"}).success).toBe(false);
+ });
+});
