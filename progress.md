@@ -1,3 +1,9 @@
+## 2026-11-29 — PPDB: retensi dan pembersihan counter rate limit
+- Menambahkan fungsi cleanup yang hanya menghapus bucket rate-limit yang tidak aktif lebih dari 48 jam, maksimal 5.000 baris per eksekusi (batas parameter 20.000), memakai row locking SKIP LOCKED agar aman saat ada pemanggilan bersamaan.
+- Eksekusi dibatasi ke role service_role; anon/authenticated tidak dapat memanggil fungsi.
+- Menambahkan skrip operasional idempotent untuk menjadwalkan cleanup tiap jam melalui pg_cron. Skrip ini harus dijalankan operator setelah extension pg_cron tersedia; migration tidak otomatis mengaktifkan extension atau membuat jadwal.
+- Regression database tests mencakup retention cutoff, batas batch, dan permission. Belum ada deployment migration atau pengaturan scheduler ke Supabase production; rekonsiliasi migration history, backup, dan persetujuan eksplisit tetap wajib.
+
 ## 2026-11-29 — PPDB: pembatasan percobaan publik
 - Menambahkan fixed-window rate limit di database untuk submit (maks. 5/jam per alamat jaringan dan 3/jam per nomor wali) serta tracking (maks. 30/menit per jaringan dan 10/menit per nomor pendaftaran).
 - RPC memperoleh IP dari header ingress PostgREST (x-real-ip, fallback x-forwarded-for); jika konteks jaringan hilang/tidak valid, request ditolak. Identifier jaringan, nomor kontak, dan nomor pendaftaran tidak disimpan mentah pada tabel counter—hanya digest SHA-256; tabel dan helper tidak dapat diakses role publik.
