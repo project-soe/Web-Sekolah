@@ -1728,7 +1728,7 @@ do $admissions_token_storage$
 begin
  if (select tracking_token_hash from public.admission_applications
      where application_number='SPMB-'||to_char(now() at time zone 'Asia/Jakarta','YYYY')||'-000001')
-    <> extensions.digest(convert_to(repeat('a',64),'UTF8'),'sha256') then
+    is distinct from extensions.digest(convert_to(repeat('a',64),'UTF8'),'sha256') then
   raise exception 'Tracking token digest was not stored correctly';
  end if;
 end;
