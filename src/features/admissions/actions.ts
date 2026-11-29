@@ -5,7 +5,7 @@ import {logActivity} from "@/lib/activity/log";
 import {getSession} from "@/lib/auth/session";
 import {can} from "@/lib/rbac/access";
 import {createClient} from "@/lib/supabase/server";
-import {admissionApplicationSchema,admissionStatusSchema} from "./schema";
+import {admissionApplicationSchema,admissionStatusSchema,admissionTrackingSchema} from "./schema";
 export async function submitAdmission(formData:FormData):Promise<void>{
  const parsed=admissionApplicationSchema.safeParse(Object.fromEntries(formData.entries()));
  if(!parsed.success) redirect("/ppdb?error=validasi");
@@ -19,10 +19,9 @@ export async function submitAdmission(formData:FormData):Promise<void>{
 }
 
 export async function trackAdmission(formData:FormData):Promise<void>{
- const applicationNumber=String(formData.get("application_number")??"").trim().toUpperCase();
- const trackingToken=String(formData.get("tracking_token")??"").trim().toLowerCase();
- if(!/^SPMB-[0-9]{4}-[0-9]{6}$/.test(applicationNumber)||! /^[0-9a-f]{64}$/.test(trackingToken))
-  redirect("/ppdb/lacak?error=tidak_ditemukan");
+ const parsed=admissionTrackingSchema.safeParse(Object.fromEntries(formData.entries()));
+ if(!parsed.success)redirect("/ppdb/lacak?error=tidak_ditemukan");
+ const {application_number:applicationNumber,tracking_token:trackingToken}=parsed.data;
  const db=await createClient();
  const {data,error}=await db.rpc("track_admission_application",{p_application_number:applicationNumber,p_tracking_token:trackingToken});
  if(error||!data||typeof data!=="object"||!["submitted","verified","accepted","rejected","waitlisted"].includes(data.status))
