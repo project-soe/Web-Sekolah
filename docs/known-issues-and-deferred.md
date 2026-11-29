@@ -4,7 +4,8 @@
 - [ ] Browser QA buka/tutup pendaftaran, submit publik, daftar admin, dan perubahan status belum dilakukan.
 - [x] PR #50 pelacakan status mandiri sudah merged dan CI hijau dikonfirmasi pengguna: token acak 256-bit, hanya hash SHA-256 disimpan, RPC publik mengembalikan status dan timestamp tanpa data pribadi.
 - [ ] Browser QA alur pelacakan status setelah preview deployment.
-- [x] PR #51 menambahkan unggah dokumen privat oleh petugas berizin, validasi signature file PDF/JPG/PNG/WEBP (maks. 2 MB), metadata ber-RLS, serta signed URL 60 detik. CI dan browser QA masih menunggu.
+- [x] PR #51 menambahkan unggah dokumen privat oleh petugas berizin, validasi signature file PDF/JPG/PNG/WEBP (maks. 2 MB), metadata ber-RLS, serta signed URL 60 detik. CI #491 hijau dan PR merged (dikonfirmasi pengguna).
+- [ ] PR #52 menambahkan penghapusan dokumen dengan permission khusus; menunggu CI dan browser QA setelah merge.
 - [ ] Unggah dokumen mandiri oleh pendaftar belum tersedia; PR #51 hanya mengizinkan petugas mengunggah/memeriksa dokumen. Perlu desain autentikasi token upload dan proteksi abuse sebelum membuka upload anonim.
 - [ ] Notifikasi, rate-limit edge, seleksi multi-jalur/kuota, dan daftar ulang masih tertunda.
 - Migration hanya ada di repository/PR; jangan terapkan ke Supabase production tanpa rekonsiliasi migration history, backup, dan persetujuan eksplisit.
