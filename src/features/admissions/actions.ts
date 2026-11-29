@@ -52,7 +52,7 @@ export async function submitAdmission(formData:FormData):Promise<void>{
  const uploadFields=[
   ["document_identity_card","identity_card"],["document_family_card","family_card"],
   ["document_birth_certificate","birth_certificate"],["document_diploma","diploma"],
-  ["document_photo","photo"]
+  ["document_photo","photo"],["document_other","other"]
  ] as const;
  let uploadFailed=false;
  for(const [field,type] of uploadFields){
