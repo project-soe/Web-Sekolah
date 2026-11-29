@@ -22,6 +22,10 @@ begin
 
     new.reviewed_at := now();
     new.reviewed_by := (select auth.uid());
+  else
+    -- Review metadata is system-owned; notes-only updates cannot spoof it.
+    new.reviewed_at := old.reviewed_at;
+    new.reviewed_by := old.reviewed_by;
   end if;
 
   return new;
