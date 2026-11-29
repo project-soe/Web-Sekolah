@@ -1597,31 +1597,6 @@ begin
 end
 $attendance_teacher_lifecycle$;
 reset role;
-set role anon;
-
-do $admissions_tracking$
-declare result jsonb;
-begin
-  result:=public.track_admission_application(
-    (select application_number from public.admission_applications where tracking_token_hash=extensions.digest(convert_to(repeat('a',64),'UTF8'),'sha256')),
-    repeat('a',64)
-  );
-  if result is null or result->>'status'<>'submitted' then
-    raise exception 'Valid applicant tracking credentials did not return current status';
-  end if;
-  if result ? 'full_name' or result ? 'guardian_phone' or result ? 'admin_notes' then
-    raise exception 'Public tracking RPC exposed private applicant or admin data';
-  end if;
-  if public.track_admission_application(result->>'application_number',repeat('b',64)) is not null then
-    raise exception 'Incorrect tracking token unexpectedly returned an application';
-  end if;
-  if (select tracking_token_hash from public.admission_applications where application_number=result->>'application_number')
-      = convert_to(repeat('a',64),'UTF8') then
-    raise exception 'Raw tracking token was stored instead of a digest';
-  end if;
-end;
-$admissions_tracking$;
-
 reset role;
 
 select set_config('request.jwt.claim.sub','50000000-0000-4000-8000-000000000001',false);
@@ -1731,7 +1706,32 @@ begin
   end;
 end;
 $admissions_anon_read$;
+do $admissions_tracking$
+declare result jsonb; app_no text;
+begin
+ app_no:='SPMB-'||to_char(now() at time zone 'Asia/Jakarta','YYYY')||'-000001';
+ result:=public.track_admission_application(app_no,repeat('a',64));
+ if result is null or result->>'status'<>'submitted' then
+  raise exception 'Valid applicant tracking credentials did not return current status';
+ end if;
+ if result ? 'full_name' or result ? 'guardian_phone' or result ? 'admin_notes' then
+  raise exception 'Public tracking RPC exposed private applicant or admin data';
+ end if;
+ if public.track_admission_application(app_no,repeat('b',64)) is not null then
+  raise exception 'Incorrect tracking token unexpectedly returned an application';
+ end if;
+end;
+$admissions_tracking$;
 reset role;
+do $admissions_token_storage$
+begin
+ if (select tracking_token_hash from public.admission_applications
+     where application_number='SPMB-'||to_char(now() at time zone 'Asia/Jakarta','YYYY')||'-000001')
+    = convert_to(repeat('a',64),'UTF8') then
+  raise exception 'Raw tracking token was stored instead of a digest';
+ end if;
+end;
+$admissions_token_storage$;
 
 select set_config('request.jwt.claim.sub','50000000-0000-4000-8000-000000000001',false);
 select set_config('test.permissions','admissions:view,admissions:verify',false);
