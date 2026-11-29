@@ -114,9 +114,9 @@ $$;
 grant usage on schema public to anon, authenticated;
 grant execute on function public.has_permission(text) to authenticated;
 
-// Minimal private Storage schema used by migrations that define object policies.
-// Supabase provides these objects in hosted environments; the isolated
-// PostgreSQL test database needs compatible names and function signatures.
+-- Minimal private Storage schema used by migrations that define object policies.
+-- Supabase provides these objects in hosted environments; the isolated
+-- PostgreSQL test database needs compatible names and function signatures.
 create schema storage;
 create table storage.objects (
   id uuid primary key default gen_random_uuid(),
