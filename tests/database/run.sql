@@ -1653,11 +1653,7 @@ begin
 end
 $attendance_admin_lifecycle_assertions$;
 
-\echo 'Database migration assertions passed.'
-
-
-
-\\echo '17. Verify PPDB public intake privacy and review workflow'
+\echo '17. Verify PPDB public intake privacy and review workflow'
 reset role;
 do $admissions_privileges$
 begin
@@ -1770,3 +1766,5 @@ begin
 end;
 $admissions_decide$;
 reset role;
+
+\echo 'Database migration assertions passed.'
