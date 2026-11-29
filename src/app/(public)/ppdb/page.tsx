@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { TrackingCredential } from "@/features/admissions/tracking-credential";
 import { ArrowRight, ClipboardList, Mail, MapPin, Phone } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
 import { submitAdmission } from "@/features/admissions/actions";
 import { AdmissionSubmitButton } from "@/features/admissions/admission-submit-button";
 import { isAdmissionWindowOpen } from "@/features/admissions/schema";
