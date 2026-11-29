@@ -1812,7 +1812,7 @@ $admissions_decide$;
 reset role;
 
 
-\echo 'do $admission_status_history$
+do $admission_status_history$
 declare app_id uuid := current_setting('test.admission_application_id')::uuid; history jsonb;
 begin
  if has_table_privilege('anon','public.admission_status_events','select')
@@ -1827,7 +1827,7 @@ begin
 end;
 $admission_status_history$;
 
-12. Verify private PPDB document metadata permissions'
+\echo '12. Verify private PPDB document metadata permissions'
 select set_config('request.jwt.claim.sub','50000000-0000-4000-8000-000000000001',false);
 select set_config('test.permissions','admissions:view,admissions:documents',false);
 set role authenticated;
