@@ -29,6 +29,7 @@
 \i supabase/migrations/20261129100000_admissions_status_workflow_guard.sql
 \i supabase/migrations/20261129110000_admissions_self_service_tracking.sql
 \i supabase/migrations/20261129120000_admissions_private_documents.sql
+\i supabase/migrations/20261129130000_admissions_status_history.sql
 
 \echo '3. Seed deterministic reference rows'
 insert into public.users (id) values
