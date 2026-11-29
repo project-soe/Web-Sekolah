@@ -4,6 +4,7 @@ import { TrackingCredential } from "@/features/admissions/tracking-credential";
 import { ArrowRight, ClipboardList, Mail, MapPin, Phone } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { submitAdmission } from "@/features/admissions/actions";
+import { AdmissionSubmitButton } from "@/features/admissions/admission-submit-button";
 import { isAdmissionWindowOpen } from "@/features/admissions/schema";
 import { getPublicDepartments } from "@/features/content/public-queries";
 import { getSchoolSettings } from "@/features/school/queries";
@@ -36,7 +37,7 @@ export default async function AdmissionsPage({searchParams}:{searchParams:Promis
  </fieldset>
  <label aria-hidden="true" className="absolute -left-[10000px] h-px w-px overflow-hidden">Website<input tabIndex={-1} autoComplete="off" name="website"/></label>
  <label className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground sm:col-span-2"><input required type="checkbox" name="consent" className="mt-0.5 size-4 shrink-0"/> Saya sebagai calon murid/orang tua/wali menyatakan data yang diisi benar dan menyetujui pemrosesan data untuk proses PPDB/SPMB oleh sekolah.</label>
- <button type="submit" className={buttonVariants({size:"lg"})}>Kirim pendaftaran <ArrowRight className="size-4"/></button>
+ <AdmissionSubmitButton/>
  </form>:<p className="mt-5 rounded-lg bg-muted p-4 text-sm text-muted-foreground">Formulir belum tersedia. Silakan periksa pengumuman resmi atau hubungi sekolah.</p>}
  </section>}
  <p className="mt-5 text-center text-sm text-muted-foreground">Sudah mendaftar? <Link href="/ppdb/lacak" className="font-semibold text-primary underline">Lacak status pengajuan</Link></p>
