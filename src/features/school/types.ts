@@ -19,6 +19,19 @@ export type SchoolSettings = {
   website: string | null;
   logo_path: string | null;
   hero_image_path: string | null;
+  establishment_decree_number: string | null;
+  establishment_decree_date: string | null;
+  establishment_issuer: string | null;
+  operational_decree_number: string | null;
+  operational_decree_date: string | null;
+  operational_valid_until: string | null;
+  operational_issuer: string | null;
+  accreditation_status: string | null;
+  accreditation_score: number | null;
+  accreditation_decree_number: string | null;
+  accreditation_date: string | null;
+  accreditation_valid_until: string | null;
+  accreditation_issuer: string | null;
 };
 
 export type SchoolProfile = {
