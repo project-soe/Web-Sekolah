@@ -1,0 +1,302 @@
+# Rancangan SaaS Multi-Sekolah dan Peta Dampak Migrasi
+
+> Status: dokumen analisis dan rancangan, bukan instruksi untuk langsung menjalankan SQL.
+> Basis pemeriksaan: `main` pada commit `5cd399d57702844f801df2f80ff5643c79de2c97` (merge PR #59, 2026-11-30).
+> Keputusan produk: satu platform SaaS bersama untuk banyak sekolah (arsitektur A), dengan isolasi data per tenant.
+> Prinsip biaya: pertahankan stack dan layanan gratis yang tersedia; jangan mewajibkan domain berbayar, Supabase project tambahan, atau layanan berbayar.
+
+## 1. Keputusan arsitektur
+
+Gunakan **shared application + shared PostgreSQL/Supabase project + shared Storage**, dengan setiap sekolah direpresentasikan sebagai tenant. Setiap data milik sekolah wajib memiliki `tenant_id` dan kebijakan database yang membatasi akses berdasarkan keanggotaan tenant. Ini bukan sekadar menambahkan filter tenant di UI atau query Next.js.
+
+- Satu akun Supabase Auth dapat menjadi anggota lebih dari satu sekolah.
+- Identitas login tetap global; keanggotaan, peran, dan izin sekolah bersifat tenant-scoped.
+- Satu sekolah tidak dapat membaca, mengubah, menghapus, mengekspor, atau memperoleh signed URL untuk data sekolah lain.
+- Operator platform dipisahkan dari pemilik/admin sekolah. Hak operator platform tidak otomatis membuka data privat sekolah.
+- Fitur yang telah ada dipertahankan. Migrasi mengubah batas kepemilikan data, bukan mengganti domain bisnis sekolah.
+
+### 1.1 Identitas sekolah dan URL
+
+Untuk tahap awal gunakan URL berbasis slug, misalnya `/s/{slug}` untuk situs publik dan tenant context yang sama pada area admin. Ini dapat berjalan di domain Cloudflare Workers yang sekarang tanpa membeli domain. Jalur URL final harus diselaraskan dengan routing Next.js yang ada sebelum implementasi.
+
+Tahap berikutnya dapat menambahkan `tenant_domains` untuk custom domain milik sekolah (bring-your-own-domain). Domain sekolah harus diverifikasi sebelum diaktifkan. Jangan menjadikan custom domain berbayar sebagai prasyarat onboarding.
+
+Resolver tenant harus berjalan di server sebelum query data sekolah. Jangan menerima `tenant_id` mentah dari form/client sebagai bukti otorisasi. Untuk sesi admin, tenant aktif harus diverifikasi terhadap keanggotaan user pada setiap request dan tetap divalidasi oleh RLS.
+
+## 2. Inventaris skema saat ini
+
+Inventaris berikut berasal dari pembacaan seluruh file SQL di `supabase/migrations/` pada commit basis di atas. Ini adalah inventaris repository, **bukan bukti bahwa seluruh migrasi telah diterapkan pada database production**.
+
+### 2.1 Identitas, RBAC, dan audit
+
+| Tabel | Kondisi sekarang | Perlakuan multi-tenant |
+|---|---|---|
+| `auth.users` | Identitas Supabase Auth | Tetap global; satu identitas dapat menjadi anggota banyak tenant |
+| `public.users` | Profil aplikasi per Auth user | Tetap global; jangan gandakan akun per sekolah |
+| `roles` | Slug unik global; berisi role sistem | Ubah menjadi definisi role tenant-scoped atau pisahkan role platform dan role tenant |
+| `permissions` | Katalog permission global | Tetap global sebagai katalog kode izin |
+| `role_permissions` | Relasi role-permission | Ikuti scope role; role tenant tidak boleh berbagi assignment lintas tenant |
+| `user_roles` | Assignment global user-role | Wajib tenant-scoped; satu user dapat memiliki role berbeda di sekolah berbeda |
+| `activity_logs` | Log global | Wajib `tenant_id`; log platform disimpan terpisah atau memiliki scope platform eksplisit |
+
+### 2.2 Identitas dan konfigurasi sekolah
+
+| Tabel | Kondisi sekarang | Perlakuan multi-tenant |
+|---|---|---|
+| `school_settings` | Singleton `id boolean = true` | Menjadi satu row per tenant; ganti singleton dengan PK UUID/tenant_id |
+| `school_profiles` | Singleton `id boolean = true` | Menjadi satu row per tenant |
+| `site_settings` | Key unik global | Tenant-scoped; unique `(tenant_id, key)`; pisahkan setting platform |
+
+Semua query/update yang sekarang memakai `.eq("id", true)` atau `.maybeSingle()` tanpa konteks tenant harus diperbarui. Hal ini mencakup identitas sekolah, profil/visi-misi, tema, logo, gambar hero, legalitas, dan akreditasi.
+
+### 2.3 CMS dan konten publik
+
+| Tabel | Relasi utama | Perlakuan multi-tenant |
+|---|---|---|
+| `departments` | Referensi guru, siswa, kelas, pendaftar | Tenant-scoped |
+| `teachers` | Departemen, wali kelas, tautan akun guru | Tenant-scoped |
+| `news_categories` | Kategori berita | Tenant-scoped |
+| `news` | Kategori, penulis, media | Tenant-scoped |
+| `announcements` | Penulis, dokumen publik | Tenant-scoped |
+| `galleries` | Album galeri | Tenant-scoped |
+| `gallery_images` | Anak dari galeri | Tenant-scoped dan wajib cocok dengan tenant parent |
+| `achievements` | Prestasi | Tenant-scoped |
+| `events` | Agenda | Tenant-scoped |
+| `facilities` | Fasilitas sekolah | Tenant-scoped |
+
+Slug yang sekarang unik global harus menjadi unik per tenant, misalnya `unique (tenant_id, slug)`. Kategori berita dan nama kategori juga perlu keunikan per tenant. Relasi anak harus dijaga dengan composite foreign key, bukan hanya asumsi bahwa ID parent yang diterima berasal dari tenant yang sama.
+
+### 2.4 Siswa, kelas, dan akun portal
+
+| Tabel | Relasi utama | Perlakuan multi-tenant |
+|---|---|---|
+| `students` | Departemen, status/history, enrollment, portal | Tenant-scoped; NIS/NISN unik per tenant sesuai aturan sekolah |
+| `student_status_history` | Siswa | Tenant-scoped dan parent-consistent |
+| `academic_years` | Kelas dan enrollment | Tenant-scoped; satu tahun aktif per tenant, bukan global |
+| `class_groups` | Tahun ajaran, departemen, wali kelas | Tenant-scoped; unique `(tenant_id, academic_year_id, name)` |
+| `student_class_enrollments` | Siswa, tahun, kelas | Tenant-scoped; semua FK harus satu tenant |
+| `student_class_history` | Enrollment, siswa, tahun, kelas lama/baru | Tenant-scoped dan parent-consistent |
+| `student_portal_accounts` | User global ↔ siswa tenant | Tenant-scoped; user global dapat memiliki satu akun siswa pada tenant berbeda jika aturan produk mengizinkan |
+| `student_portal_registration_requests` | User, permintaan registrasi | Tenant-scoped; tenant ditentukan dari konteks pendaftaran, bukan input bebas |
+| `student_portal_invitations` | Siswa, pengundang, klaim | Tenant-scoped; token tetap hash dan terikat tenant |
+| `teacher_user_links` | Guru ↔ user global | Tenant-scoped; user yang sama dapat mengajar di lebih dari satu tenant |
+| `teacher_account_invitations` | Guru, email undangan, token | Tenant-scoped; claim memvalidasi tenant dan email |
+
+**Catatan model identitas:** constraint unik global pada `teacher_user_links.user_id` dan `student_portal_accounts.user_id` perlu ditinjau. Bila produk mengizinkan akun yang sama berafiliasi dengan beberapa sekolah, keunikan harus menjadi `(tenant_id, user_id)`, sedangkan keunikan guru/siswa per tenant tetap ditegakkan. Jangan mengubahnya sebelum keputusan aturan akun lintas sekolah ditetapkan.
+
+### 2.5 Absensi
+
+| Tabel | Relasi utama | Perlakuan multi-tenant |
+|---|---|---|
+| `attendance_sessions` | Tahun ajaran, kelas | Tenant-scoped; unique `(tenant_id, class_group_id, attendance_date)` |
+| `attendance_entries` | Sesi, siswa, enrollment | Tenant-scoped dan semua relasi satu tenant |
+| `attendance_entry_history` | Entri absensi | Tenant-scoped; riwayat tidak boleh lintas tenant |
+
+Semua RPC absensi harus memperoleh tenant dari sesi/kelas yang diotorisasi, lalu memeriksa membership dan permission tenant. Roster guru tetap mengikuti `teacher_user_links` dan wali kelas pada tenant yang sama. Aturan absensi saat ini (draft, submit, koreksi, lock/unlock, rekap bulanan, status terlambat terpisah) harus tetap dipertahankan.
+
+### 2.6 PPDB/SPMB
+
+| Tabel/objek | Perlakuan multi-tenant |
+|---|---|
+| `admissions_settings` | Satu konfigurasi per tenant; tidak lagi singleton global |
+| `admission_applications` | Tenant-scoped; nomor pendaftaran unik per tenant/periode |
+| `admission_documents` | Tenant-scoped dan terkait aplikasi pada tenant yang sama |
+| `admission_status_events` | Tenant-scoped; history hanya milik aplikasi tenant |
+| `admission_rate_limit_buckets` | Tambahkan tenant/scope; cegah counter antar sekolah saling mengganggu |
+| `admission_document_upload_authorizations` | Tenant-scoped; path capability terikat ke aplikasi dan tenant |
+| `admission_application_number_seq` | Sequence global saat ini; ganti generator nomor per tenant/periode atau tambahkan tenant-safe allocator |
+
+RPC publik untuk submit, tracking, otorisasi upload, dan finalisasi dokumen harus mengikat nomor pendaftaran + token ke tenant yang telah di-resolve. Tidak boleh ada RPC yang menerima `tenant_id` bebas lalu mengembalikan data aplikasi tenant lain. Tracking tetap hanya mengembalikan data minimal; dokumen tetap privat.
+
+### 2.7 Storage
+
+Bucket yang ada: `media` (publik), `public-docs` (publik), dan `admission-docs` (privat). Path media saat ini dimulai dengan nama modul (mis. `teachers/...`, `galleries/...`), sedangkan dokumen PPDB memakai path aplikasi/UUID.
+
+Rancangan path baru:
+
+- `media/{tenant_uuid}/{module}/{random_file}`
+- `public-docs/{tenant_uuid}/{module}/{random_file}`
+- `admission-docs/{tenant_uuid}/{application_uuid}/{random_file}`
+
+Policy Storage harus memeriksa tenant dari segmen path **dan** membership/permission tenant. Jangan mengandalkan pemeriksaan folder modul saja. Dokumen PPDB harus tetap privat dan signed URL hanya dibuat setelah verifikasi tenant + permission. Public media boleh dibaca melalui URL publik hanya jika memang ditautkan pada konten terbit; listing, upload, update, dan delete tetap tenant-scoped.
+
+Migrasi objek Storage perlu inventaris objek dan referensi path lebih dulu. Salin objek ke prefix tenant, verifikasi hasil, perbarui semua kolom path/URL, lalu hapus objek lama hanya setelah validasi. Pertahankan compatibility untuk URL lama selama masa transisi. Backup PostgreSQL tidak berisi byte objek Storage; backup objek harus menjadi langkah terpisah.
+
+## 3. Peta dampak kode aplikasi
+
+Audit source pada commit basis menemukan beberapa titik global yang harus menjadi tenant-aware:
+
+| Area | File/titik yang teridentifikasi | Perubahan yang diperlukan |
+|---|---|---|
+| RBAC/session | `src/lib/rbac/access.ts`, `src/lib/auth/session.ts`, RPC `my_access()` | Session memuat tenant aktif yang tervalidasi; role/permission dihitung dalam tenant tersebut |
+| Identitas sekolah | `src/features/school/queries.ts`, `profile-queries.ts`, `actions.ts`, `profile-actions.ts`, `legal-actions.ts` | Query dan update menerima tenant context; hilangkan singleton `id=true` |
+| Tema | `src/features/settings/theme-queries.ts`, `theme-actions.ts` | `site_settings` menggunakan key + tenant |
+| CMS publik | `src/features/content/public-queries.ts` dan halaman publik berita, agenda, galeri, prestasi, fasilitas, guru, jurusan, pengumuman | Setiap query harus menerima tenant resolved; slug tidak global |
+| CMS actions | `src/features/content/*-actions.ts` | Tenant ID diambil dari trusted server context; upload dan DB write konsisten pada tenant yang sama |
+| Siswa/kelas | `src/features/students/*`, halaman `src/app/admin/siswa` dan `kelas` | Semua list/detail/action/RPC dan FK memvalidasi tenant |
+| Portal siswa/guru | `src/features/auth/*`, `src/features/students/portal-actions.ts`, `src/app/auth/callback/route.ts` | Undangan/claim/approval harus tenant-bound; callback tidak boleh memilih tenant dari parameter tidak tepercaya |
+| Absensi | `src/features/attendance/*`, halaman `src/app/admin/absensi`, `src/app/ruang-guru`, `src/app/portal` | Tenant diturunkan dari kelas/sesi/akun; rekap/export tidak lintas tenant |
+| PPDB | `src/features/admissions/actions.ts`, `src/app/(public)/ppdb/*`, `src/app/admin/ppdb` | Submit/tracking/upload/admin review dibatasi pada tenant domain/slug |
+| Activity log | `src/lib/activity/log.ts`, RPC `log_activity()` | Log harus menyertakan tenant aktif yang diverifikasi; platform logs terpisah |
+| Storage URL | `src/lib/storage/buckets.ts`, `media-url.ts`, `urls.ts`, semua uploader | Path helper selalu membangun prefix tenant; jangan menerima path lintas tenant |
+| Dashboard | `src/app/admin/page.tsx` dan query metrik | Semua count berdasarkan tenant aktif dan permission tenant |
+
+Temuan penting:
+- `getPublicNews()` dan query publik serupa saat ini tidak menerima tenant argument.
+- `getSchoolSettings()` dan `getSchoolProfile()` memakai `maybeSingle()` tanpa tenant.
+- Update identitas sekolah menggunakan `.eq("id", true)`.
+- `my_access()` mengembalikan role/permission global saat ini.
+- `site_settings.key`, slug CMS, NIS/NISN, tahun ajaran, dan nomor PPDB mengandung constraint unik yang harus dievaluasi ulang menjadi tenant-aware.
+- `src/lib/storage/buckets.ts` mengatur bucket, tetapi prefix tenant belum menjadi kontrak path.
+- `tests/database/bootstrap.sql` dan `tests/database/run.sql` menjalankan fixture PostgreSQL terisolasi dan mock permission melalui `test.permissions`; itu berguna untuk domain regression, tetapi bukan bukti penuh RLS Supabase hosted atau isolasi dua tenant.
+- Jalur resolver tenant berbasis host/slug belum ditemukan sebagai fondasi yang konsisten pada source yang diperiksa. Implementasi harus dirancang bersama routing Next.js; jangan menambahkan resolver terpisah tanpa mengaudit seluruh route group dan cache.
+
+## 4. Model tenant yang disarankan
+
+Tabel fondasi baru (nama final dapat disesuaikan saat migration design):
+
+1. `tenants`: `id`, `name`, `slug`, `status` (pending/active/suspended), timestamps.
+2. `tenant_domains`: `id`, `tenant_id`, normalized hostname, verification state, primary flag, timestamps; unique hostname.
+3. `tenant_memberships`: `id`, `tenant_id`, `user_id`, status, joined_at; unique `(tenant_id, user_id)`.
+4. `tenant_invitations`: hash token, tenant, normalized email, intended role, expiry, claimed/revoked metadata; never store raw token.
+5. `platform_roles` / `platform_user_roles` (atau struktur terpisah setara): akses operator platform yang tidak disamakan dengan role sekolah.
+
+Untuk tabel tenant-owned, tambahkan `tenant_id uuid not null` setelah backfill. Terapkan:
+- index `(tenant_id, ...)` pada semua kolom pencarian dan foreign key yang sering dipakai;
+- unique constraint tenant-scoped;
+- composite FK, misalnya child `(tenant_id, parent_id)` mereferensikan parent `(tenant_id, id)`;
+- tenant-scoped RBAC: role unik `(tenant_id, slug)`, role_permissions untuk role tenant, user_roles minimal `(tenant_id, user_id, role_id)`;
+- membership aktif sebagai prasyarat akses tenant;
+- RLS default-deny untuk semua tabel tenant-owned.
+
+Global yang tetap global: `auth.users`, `public.users`, katalog `permissions`, dan data platform yang memang bukan milik satu sekolah. Jangan membuat `tenant_id` palsu pada data identitas Auth global.
+
+## 5. Pola otorisasi database
+
+Rancangan helper (kontrak konseptual, belum SQL final):
+
+- `current_tenant_id()`: mengembalikan tenant aktif dari konteks sesi yang telah divalidasi terhadap membership aktif; bukan sekadar membaca claim yang bisa dimanipulasi.
+- `is_tenant_member(target_tenant)`: true hanya untuk user terautentikasi dengan membership aktif.
+- `has_tenant_permission(target_tenant, permission_code)`: memeriksa permission role user pada tenant tersebut.
+- `is_platform_operator()`: memeriksa role platform terpisah; tidak otomatis melewati seluruh RLS tenant.
+
+Tenant context dapat dipilih dari URL/hostname oleh server, tetapi database tetap memvalidasi bahwa user adalah anggota tenant tersebut. Untuk operasi publik, resolver hostname/slug menentukan tenant yang boleh dibaca; RLS publik hanya membuka row terbit untuk tenant yang sama. Jangan mengandalkan header bebas yang dapat dikirim client tanpa validasi server dan database.
+
+Setiap RPC SECURITY DEFINER yang saat ini membaca/mengubah banyak tabel harus ditinjau satu per satu: `my_access`, seluruh RPC portal, absensi, kenaikan/kelulusan/perpindahan siswa, PPDB submit/tracking/upload, activity logging, serta helper Storage. RPC harus menerima atau memperoleh tenant context yang tidak dapat dipalsukan dan memeriksa seluruh relasi berada pada tenant itu.
+
+## 6. Alur onboarding sekolah dan password
+
+Alur pelanggan yang disarankan:
+
+1. Operator platform membuat tenant dengan status `pending` dan slug unik.
+2. Sistem mengirim undangan owner ke email sekolah (token acak, yang disimpan hanya hash).
+3. Calon owner membuka undangan dan menyelesaikan verifikasi email melalui Supabase Auth.
+4. Owner sendiri menetapkan password di halaman Supabase Auth/website; developer/operator tidak pernah meminta, melihat, menyimpan, atau mengirim password.
+5. Claim RPC mengikat user Auth ke membership tenant dan role `school_owner` hanya jika token, email terverifikasi, masa berlaku, status tenant, dan state akun valid.
+6. Owner melengkapi identitas sekolah dan mengundang admin/editor/operator/guru melalui sistem.
+7. Tenant diaktifkan setelah setup minimum selesai.
+
+Jangan membuat endpoint signup publik yang langsung memberikan role owner. Satu email global boleh memiliki keanggotaan di banyak sekolah; proses berpindah sekolah menggunakan pemilih tenant dan membership yang sah.
+
+## 7. Urutan migrasi aman (expand-and-contract)
+
+### Tahap 0 — Pra-migrasi dan inventaris produksi
+- [ ] Dapatkan migration history remote dan cocokkan satu per satu dengan file repository.
+- [ ] Verifikasi backup PostgreSQL terbaru, checksum, dan uji restore ke database terpisah.
+- [ ] Inventaris jumlah row, constraints, indexes, triggers, policies, functions, grants, Storage objects, dan referensi path aktual.
+- [ ] Pastikan migration PPDB/attendance yang pernah diterapkan tidak diasumsikan hanya dari status GitHub.
+- [ ] Buat daftar tenant pertama dan pemetaan data sekolah saat ini ke tenant tersebut.
+- [ ] Inventaris objek Storage terpisah; dump PostgreSQL bukan backup byte file.
+
+### Tahap 1 — Fondasi tenant tanpa memutus aplikasi lama
+- [ ] Tambahkan `tenants`, `tenant_domains`, `tenant_memberships`, `tenant_invitations`, serta role platform.
+- [ ] Seed satu tenant awal untuk seluruh data sekolah yang sudah ada.
+- [ ] Tambahkan `tenant_id` nullable ke tabel tenant-owned.
+- [ ] Tambahkan index dan constraint tenant-aware secara bertahap.
+- [ ] Jangan hapus singleton/constraint lama sampai backfill dan seluruh query baru terbukti bekerja.
+
+### Tahap 2 — Backfill dan integritas relasi
+- [ ] Backfill semua row existing ke tenant awal dengan batch yang dapat diulang.
+- [ ] Verifikasi tidak ada row tenant-owned yang NULL atau salah tenant.
+- [ ] Tambahkan composite FK dan unique per tenant.
+- [ ] Ubah singleton `school_settings`, `school_profiles`, `admissions_settings` menjadi satu row per tenant.
+- [ ] Ganti sequence nomor PPDB dengan allocator tenant/periode yang aman dari race condition.
+- [ ] Setelah semua terverifikasi, enforce `tenant_id NOT NULL`.
+
+### Tahap 3 — RBAC dan RLS tenant
+- [ ] Tambahkan membership dan role tenant-scoped tanpa mengubah katalog permission global.
+- [ ] Backfill user_roles yang ada ke tenant awal.
+- [ ] Buat helper tenant-aware dan migrasikan policy per tabel.
+- [ ] Audit ulang RPC SECURITY DEFINER khusus untuk tenant boundary (bukan mengulang audit umum sebelumnya).
+- [ ] Pertahankan operator platform terpisah dan least-privilege.
+- [ ] Jangan drop policy lama sebelum policy baru dan jalur aplikasi baru diuji.
+
+### Tahap 4 — Tenant resolver dan aplikasi
+- [ ] Tentukan kontrak route slug/hostname dan tenant context server-side.
+- [ ] Update semua query publik, admin, dashboard, action, route handler, callback Auth, RPC, dan cache.
+- [ ] Pastikan cache key mencakup tenant; jangan cache output publik lintas tenant.
+- [ ] Ubah seluruh unique slug dan pencarian berdasarkan NIS/nomor pendaftaran menjadi tenant-scoped.
+- [ ] Uji direct URL/IDOR dengan ID tenant lain.
+
+### Tahap 5 — Storage
+- [ ] Migrasikan path object ke prefix tenant.
+- [ ] Update upload, replace, cleanup, public URL, signed URL, dan delete.
+- [ ] Uji akses folder tenant A oleh akun tenant B (read/list/insert/update/delete).
+- [ ] Pertahankan bucket PPDB privat dan signed URL pendek.
+- [ ] Hapus path legacy hanya setelah semua referensi tervalidasi dan backup objek tersedia.
+
+### Tahap 6 — Onboarding owner dan billing-ready lifecycle
+- [ ] Undangan owner dan claim satu kali, email-bound, expiry, revoke.
+- [ ] Owner membuat password sendiri melalui Supabase Auth.
+- [ ] Suspend/activate tenant tanpa menghapus data sekolah.
+- [ ] Tambahkan batas paket/kuota hanya setelah model bisnis dan biaya aktual dihitung; jangan menambahkan billing provider berbayar pada tahap fondasi.
+- [ ] Sediakan ekspor data tenant dan prosedur penghapusan sesuai kebijakan retensi.
+
+### Tahap 7 — Verifikasi regresi dua tenant
+- [ ] Seed Tenant A dan Tenant B, user berbeda dan user yang menjadi anggota keduanya.
+- [ ] Uji select/insert/update/delete, join, FK, unique, RPC, exports, dashboard, portal, undangan, public routes, cache, dan Storage.
+- [ ] Buktikan tenant A tidak dapat mengakses data tenant B, termasuk dengan menebak UUID, mengganti slug, memanggil RPC langsung, atau mengganti object path.
+- [ ] Regression semua modul lama: CMS, legal/accreditation, guru, siswa, kelas, enrollment/history, portal, absensi, PPDB, dokumen, logs.
+- [ ] Browser QA mobile Chrome; jangan menganggap CI menggantikan QA browser.
+- [ ] Cutover hanya setelah rollback plan, backup restore, dan approval eksplisit.
+
+## 8. Test plan minimum untuk membuktikan isolasi tenant
+
+Gunakan dua tenant dengan dataset yang sengaja memiliki slug/NIS/nomor mirip agar tes menemukan kebocoran akibat constraint global. Minimal:
+
+- User A hanya anggota Tenant A: semua row Tenant B harus tidak terlihat dan semua mutasi ditolak.
+- User B hanya anggota Tenant B: kebalikannya.
+- User AB anggota dua tenant: data Tenant A hanya terlihat saat context A; pindah ke B tidak boleh mencampur cache/session.
+- Editor Tenant A tidak boleh memperoleh hak admin Tenant B walaupun role slug sama.
+- Platform operator tidak boleh membaca PII/dokumen tenant tanpa grant dukungan yang eksplisit dan tercatat.
+- Semua composite FK menolak relasi child Tenant A ke parent Tenant B.
+- RPC dengan UUID valid milik Tenant B harus ditolak saat context A.
+- Undangan owner/guru/siswa tidak dapat diklaim dengan email, tenant, atau token yang berbeda.
+- Public page hanya menampilkan konten terbit milik slug/hostname yang diminta.
+- Storage cross-tenant read/list/write/delete dan signed URL harus ditolak.
+- Cache/CDN tidak boleh menyajikan halaman Tenant A pada URL Tenant B.
+- Sequence/allocator nomor PPDB tidak boleh bentrok dan tracking token tidak boleh lintas tenant.
+
+Database test runner saat ini memakai fixture PostgreSQL dan mock permission. Perlu suite isolasi multi-tenant yang menjalankan migrasi aktual, menggunakan role anon/authenticated, JWT claims, RLS, Storage policy, dan RPC nyata. Bila memungkinkan jalankan pula pada Supabase local stack; jangan menyatakan lolos hanya berdasarkan mock permission.
+
+## 9. Risiko, keputusan yang masih terbuka, dan batas bukti
+
+1. **Status production belum diketahui dari inspeksi GitHub.** Tidak ada koneksi database production, query migration history, row count, atau object Storage yang dijalankan dalam pekerjaan ini.
+2. **Backup restore belum dibuktikan pada sesi ini.** Catatan backup yang pernah dibuat bukan bukti bahwa restore sudah diuji.
+3. **Model akun lintas sekolah perlu diputuskan.** Apakah satu akun guru/siswa dapat terhubung ke beberapa tenant? Rancangan ini menyarankan ya untuk user global, tetapi membership dan link harus unik per tenant.
+4. **Kepemilikan data PPDB:** pengajuan milik tenant berdasarkan host/slug tempat formulir dibuka; bukan berdasarkan pilihan program atau input tersembunyi.
+5. **Operator platform:** tentukan prosedur support/break-glass dengan persetujuan, durasi, audit trail, dan akses minimum; jangan jadikan superadmin global sebagai jalan pintas.
+6. **Domain dan routing:** slug adalah pilihan tahap awal yang hemat biaya. Custom domain menunggu kebutuhan pelanggan dan kemampuan platform.
+7. **Paket/kuota dan retensi:** belum ditentukan; jangan menanam asumsi harga/limit dalam skema awal.
+8. **Tidak ada perubahan database atau deployment dalam tahap analisis ini.**
+
+## 10. Kriteria siap mulai implementasi
+
+Implementasi migration tenant pertama baru boleh dimulai setelah:
+- inventaris production dan status migrasi remote selesai;
+- backup database dapat dipulihkan pada lingkungan terpisah dan objek Storage dicadangkan;
+- seluruh tabel, FK, unique constraints, trigger, RPC, policies, dan path Storage memiliki mapping tenant;
+- desain tenant context dan role platform disepakati;
+- strategi rollback dan pengujian dua tenant tersedia.
+
+**Langkah teknis berikutnya:** lengkapi inventory produksi (migration history, jumlah row, relasi dan objek Storage), kemudian buat migration fondasi tenant yang hanya menambah struktur dan melakukan seed tenant awal—tanpa mengubah policy lama atau memutus aplikasi berjalan.
