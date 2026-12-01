@@ -1,3 +1,13 @@
+## 2026-12-01 — Analisis kesiapan SaaS multi-sekolah (arsitektur A)
+
+- Melanjutkan keputusan arsitektur A: satu aplikasi, satu backend Supabase bersama, dan banyak tenant sekolah dengan isolasi data di PostgreSQL RLS/Storage. Analisis didokumentasikan di `docs/saas-multitenant-architecture.md`.
+- Basis pemeriksaan repository: `main` commit `5cd399d57702844f801df2f80ff5643c79de2c97` (merge PR #59, 2026-11-30). Inventaris membaca seluruh file SQL migration yang ada serta titik utama session/RBAC, query publik/sekolah, Storage, fitur sekolah/siswa/kelas/absensi/PPDB, dan database test fixture.
+- Temuan skema utama: identitas sekolah dan PPDB masih singleton (`id=true`); RBAC role/user_role dan activity log masih global; CMS, siswa/kelas/enrollment, portal siswa/guru, absensi, PPDB, dokumen dan rate limit belum memiliki tenant key; beberapa slug/NIS/nomor aplikasi memakai unique global; Storage media masih memakai prefix modul tanpa tenant.
+- Dokumen mencatat inventory tabel dan relasi, peta dampak source code, desain tenant/membership/domain/invitation, role platform terpisah, pola helper RLS konseptual, onboarding owner dengan password ditetapkan sendiri, strategi Storage prefix, urutan expand-and-contract, rollback gate, serta test plan dua tenant.
+- Catatan batas bukti: inspeksi ini hanya repository GitHub. Migration history remote, row count production, mapping user aktual, objek Storage, backup restore, dan status deploy tiap migration **belum diverifikasi**. Database test runner saat ini memakai fixture dan mock permission; belum membuktikan isolasi dua tenant di Supabase hosted.
+- Tidak ada perubahan kode aplikasi, SQL migration aktif, Supabase production, Storage, secret, atau deployment. Tidak ada migration tenant yang dibuat/dijalankan.
+- Langkah berikutnya: inventaris production read-only dan rekonsiliasi migration history/backup/Storage, setelah itu desain migration fondasi tenant additive dan backfill satu sekolah existing. Jangan menghapus policy lama atau melakukan cutover sebelum suite dua tenant, rollback, backup restore, dan approval.
+
 ## 2026-11-29 — PPDB: retensi dan pembersihan counter rate limit
 - Menambahkan fungsi cleanup yang hanya menghapus bucket rate-limit yang tidak aktif lebih dari 48 jam, maksimal 5.000 baris per eksekusi (batas parameter 20.000), memakai row locking SKIP LOCKED agar aman saat ada pemanggilan bersamaan.
 - Eksekusi dibatasi ke role service_role; anon/authenticated tidak dapat memanggil fungsi.
