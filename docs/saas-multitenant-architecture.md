@@ -281,7 +281,7 @@ Database test runner saat ini memakai fixture PostgreSQL dan mock permission. Pe
 
 ## 9. Risiko, keputusan yang masih terbuka, dan batas bukti
 
-1. **Status production belum diketahui dari inspeksi GitHub.** Tidak ada koneksi database production, query migration history, row count, atau object Storage yang dijalankan dalam pekerjaan ini.
+1. **Status production sudah diperiksa read-only pada 2026-12-01 melalui koneksi Supabase.** Terdapat 38 tabel public, seluruhnya RLS-enabled tetapi tidak ada yang FORCE RLS; belum ada tenant_id/school_id. Migration history remote berisi 48 versi yang cocok dengan inventaris repository. Hitungan row dan Storage dicatat pada bagian 13. Pemeriksaan ini tidak membuktikan backup dapat dipulihkan.
 2. **Backup restore belum dibuktikan pada sesi ini.** Catatan backup yang pernah dibuat bukan bukti bahwa restore sudah diuji.
 3. **Model akun lintas sekolah perlu diputuskan.** Apakah satu akun guru/siswa dapat terhubung ke beberapa tenant? Rancangan ini menyarankan ya untuk user global, tetapi membership dan link harus unik per tenant.
 4. **Kepemilikan data PPDB:** pengajuan milik tenant berdasarkan host/slug tempat formulir dibuka; bukan berdasarkan pilihan program atau input tersembunyi.
@@ -370,4 +370,121 @@ Skrip sengaja tidak menampilkan isi data siswa/pendaftar, email, token, nama fil
 
 **Cara menjalankan dari Android Chrome:** buka Supabase Dashboard proyek yang saat ini dipakai → SQL Editor → New query → buka file skrip di GitHub → salin seluruh SQL → tempel dan Run. Simpan/export hasil tiap result set untuk dianalisis. Bila Dashboard menolak query karena izin, catat pesan error; jangan membagikan service_role key atau kredensial database di chat. Jangan jalankan perintah selain skrip SELECT ini.
 
-**Penting:** skrip ini belum dijalankan oleh assistant dan belum ada akses langsung ke database production. Hasilnya perlu dikirim/diunggah untuk dianalisis sebelum migration tenant dibuat. Jangan melakukan DDL, db push, migration repair, atau perubahan Storage pada tahap preflight.
+**Penting:** skrip manual tersebut tidak lagi menjadi prasyarat karena metadata produksi telah dibaca langsung melalui konektor Supabase pada 2026-12-01. Hasil dan batas buktinya dirangkum pada bagian 13. Jangan melakukan DDL, db push, migration repair, atau perubahan Storage pada tahap preflight.
+
+
+## 13. Hasil pemeriksaan Supabase production (read-only, 2026-12-01)
+
+Pemeriksaan dilakukan pada project Supabase `Web-Sekolah` (ref `nofznzznzjsvnkrmzpwx`) menggunakan operasi katalog dan agregasi SELECT. Tidak ada isi data pribadi yang diambil dan tidak ada perubahan database/Storage.
+
+### 13.1 Rekonsiliasi migration history
+
+- Project berstatus `ACTIVE_HEALTHY`, PostgreSQL `17.12.0`.
+- Remote migration history berisi **48 versi**, dari `20261123091127_foundation_rbac` sampai `20261130120000_school_legal_accreditation`.
+- Daftar versi dan nama migrasi yang dikembalikan Supabase cocok dengan daftar 48 migration SQL yang diperiksa di repository. Ini mengonfirmasi catatan migration history, bukan membuktikan setiap objek manual di luar migration history tidak ada.
+
+### 13.2 Tabel dan RLS
+
+- Ditemukan **38 base tables** pada schema `public`.
+- Seluruh 38 tabel memiliki RLS enabled.
+- Tidak satu pun dari 38 tabel memiliki FORCE ROW LEVEL SECURITY.
+- Tidak ada tabel dengan kolom bernama `tenant_id` atau `school_id`.
+- Artinya database belum memiliki key tenant eksplisit. RLS yang aktif saat ini mengatur izin global berbasis permission, bukan isolasi antar sekolah.
+
+### 13.3 Hitungan row aktual (COUNT(*), bukan estimasi)
+
+Hitungan dilakukan pada tabel yang relevan dan hanya mengembalikan angka agregat:
+
+| Tabel | Row |
+|---|---:|
+| users | 3 |
+| roles | 7 |
+| user_roles | 3 |
+| school_settings | 1 |
+| school_profiles | 1 |
+| admissions_settings | 1 |
+| departments | 1 |
+| teachers | 1 |
+| students | 7 |
+| academic_years | 1 |
+| class_groups | 2 |
+| news | 0 |
+| announcements | 0 |
+| achievements | 1 |
+| events | 1 |
+| facilities | 1 |
+| admission_applications | 7 |
+| attendance_sessions | 1 |
+| attendance_entries | 2 |
+| storage.objects (metadata) | 23 |
+
+Jumlah di atas adalah snapshot saat query dilakukan; angka dapat berubah ketika aplikasi digunakan. Tidak ada nama, email, NIS, nomor pendaftaran, token, atau isi dokumen yang diambil.
+
+### 13.4 Konfigurasi Storage
+
+Terdapat tiga bucket:
+- `media`: public, batas 3 MiB, MIME JPEG/PNG/WebP/AVIF.
+- `public-docs`: public, batas 10 MiB, PDF.
+- `admission-docs`: private, batas 2 MiB, PDF/JPEG/PNG/WebP.
+
+Terdapat 23 metadata object pada `storage.objects`. Path objek belum dianggap tenant-scoped hanya karena bucket private/public; Storage policy dan seluruh jalur signed URL tetap harus ditinjau per tenant. Bucket dan object tidak dipindah atau diubah.
+
+### 13.5 Relasi dan constraints yang mempengaruhi tenant
+
+Foreign key saat ini memakai ID parent tunggal, misalnya:
+- `admission_applications.department_id -> departments.id`;
+- `class_groups.academic_year_id -> academic_years.id`, `department_id -> departments.id`, `homeroom_teacher_id -> teachers.id`;
+- `attendance_sessions.class_group_id -> class_groups.id`, `academic_year_id -> academic_years.id`;
+- `attendance_entries.session_id -> attendance_sessions.id`, `student_id -> students.id`, `enrollment_id -> student_class_enrollments.id`;
+- portal student/teacher links dan invitations ke siswa/guru dan user global.
+
+Saat tenant key ditambahkan, foreign key child→parent yang menyentuh data tenant harus dipertimbangkan sebagai composite FK `(tenant_id, parent_id)` menuju `(tenant_id, id)`. Ini mencegah record Tenant A menunjuk parent Tenant B meskipun UUID diketahui. Foreign key ke identitas global `users` tetap global.
+
+Constraint unik global yang terdeteksi antara lain `academic_years.name`, `achievements.slug`, `admission_applications.application_number`, dan `admission_documents.object_path`. Sebagian harus berubah menjadi unik dalam lingkup tenant setelah aturan nomor/slug disepakati; jangan mengubah constraint global tanpa backfill dan collision check.
+
+### 13.6 Fungsi privileged
+
+Katalog menemukan sejumlah fungsi `SECURITY DEFINER` di schema `public`; beberapa signature mengizinkan EXECUTE oleh `anon` dan/atau `authenticated`. Contoh jalur sensitif yang harus ditinjau: `submit_admission_application`, `track_admission_application`, `validate_teacher_account_invitation`, `submit_student_portal_registration`, `my_access`, `my_student_portal_profile`, fungsi absensi, dan transisi lifecycle siswa.
+
+EXECUTE privilege saja bukan bukti eksploitasi; beberapa fungsi memang endpoint publik yang sengaja dibuat. Namun, setiap function body harus mengikat operasi ke tenant yang berasal dari resolver/host atau membership tervalidasi, bukan menerima tenant ID/UUID target dari klien sebagai otoritas. Untuk fungsi privileged, evaluasi pemindahan ke schema non-exposed, hak EXECUTE minimum, `auth.uid()` check bila relevan, search_path kosong/aman, serta validasi tenant di setiap query internal. Jangan mengubah semua function sekaligus secara mekanis.
+
+### 13.7 Rencana migrasi berbasis bukti
+
+**Gelombang 0 — safety gate**
+1. Buat backup PostgreSQL baru dan backup terpisah untuk 23 objek Storage; simpan di perangkat/penyimpanan privat.
+2. Uji restore backup database pada database terpisah. Belum ada bukti restore berhasil pada pemeriksaan ini.
+3. Simpan snapshot migration history, constraint, policy, trigger, function signatures, dan row counts sebagai baseline.
+
+**Gelombang 1 — tenant foundation additive**
+1. Buat tabel `tenants` dan `tenant_memberships`; identitas Auth dan `public.users` tetap global.
+2. Tambahkan satu tenant awal untuk sekolah yang sekarang dan pertahankan user/role existing melalui mapping membership.
+3. Tentukan slug unik dan strategi resolusi host/slug. Jangan mengaktifkan tenant routing sebelum kontrak URL dan resolver diuji.
+4. Seed membership admin existing ke tenant pertama tanpa mengubah password, email Auth, atau sesi secara langsung.
+
+**Gelombang 2 — nullable tenant key + backfill**
+1. Tambahkan `tenant_id` nullable ke tabel milik sekolah (CMS, konfigurasi, akademik, siswa, portal, absensi, PPDB, logs, rate limit, invitations, dan dokumen).
+2. Backfill semua row existing ke tenant pertama. Tabel `users`/identitas Auth tidak mendapat tenant_id.
+3. Untuk `school_settings`, `school_profiles`, `admissions_settings`, dan `site_settings`, ganti asumsi singleton menjadi unique per tenant secara bertahap.
+4. Tambahkan index dan unique pair `(tenant_id,id)` pada parent yang dibutuhkan composite FK. Tambahkan composite FK secara NOT VALID lalu validasi setelah pemeriksaan orphan/cross-tenant.
+
+**Gelombang 3 — tenant RBAC dan database enforcement**
+1. Pindahkan role assignment ke `tenant_memberships` atau tabel tenant-scoped yang ekuivalen; definisi permission dapat tetap menjadi katalog global.
+2. Revisi helper `has_permission`/fungsi akses agar mengecek user + tenant aktif + membership aktif, bukan global user role.
+3. Terapkan RLS tenant-scoped untuk anon public read dan authenticated operations; uji USING dan WITH CHECK, serta jalur bypass SECURITY DEFINER.
+4. Ubah RPC absensi, siswa/portal, PPDB, upload authorization, tracking, invitation claim, dan log agar parent ID/token selalu dicocokkan dalam tenant yang benar.
+
+**Gelombang 4 — aplikasi, cache, dan Storage**
+1. Implementasikan resolver tenant dari slug/host dan membership server-side; tenant dari URL adalah selector, bukan bukti hak akses.
+2. Jadikan tenant key argumen eksplisit React `cache()`, query, invalidation tag/path, dashboard count, dan export.
+3. Terapkan prefix Storage `<tenant_id>/...` untuk objek baru; buat aturan transisi untuk 23 objek lama dan verifikasi signed URL. Jangan mengubah objek lama sebelum pemetaan path selesai.
+4. Cutover per modul setelah test dua tenant; pertahankan compatibility layer sampai semua server action dan route lama sudah tenant-aware.
+
+**Rollback:** selama fase additive, rollback berarti menghentikan fitur tenant dan mempertahankan kolom nullable/backfill tanpa drop. Setelah policy/cutover, rollback perlu migration forward yang mengembalikan resolver/policy kompatibel; jangan menghapus tenant key atau membership jika sudah ada tenant kedua. Pemulihan backup adalah opsi terakhir dan harus diuji terpisah.
+
+### 13.8 Hal yang belum diverifikasi
+
+- Restore test backup database dan pemulihan objek Storage.
+- Isi detail seluruh function body, seluruh Storage policies, trigger dan unique index dalam review implementasi per modul.
+- Verifikasi dua tenant nyata memakai anon/authenticated role dan Supabase Storage.
+- Data Auth global dan daftar user sengaja tidak diekspor; pemetaan membership harus dibuat melalui query agregat/ID internal yang dibatasi.
+- Tidak ada DDL, migration, policy, bucket, object, secret, Auth user, atau deployment yang diubah pada sesi ini.

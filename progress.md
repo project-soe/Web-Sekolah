@@ -1,3 +1,14 @@
+## 2026-12-01 — Pemeriksaan Supabase production read-only dan peta migrasi tenant
+
+- Koneksi langsung ke project Supabase `Web-Sekolah` (ref `nofznzznzjsvnkrmzpwx`), status ACTIVE_HEALTHY, PostgreSQL 17.12.0.
+- Remote migration history berisi 48 versi sampai `20261130120000_school_legal_accreditation`; seluruh versi/nama cocok dengan 48 migration SQL yang diperiksa di repository.
+- Catalog: 38 base tables public; seluruhnya RLS enabled, tidak ada FORCE RLS, dan belum ada kolom tenant_id/school_id.
+- COUNT(*) agregat: users 3, roles 7, user_roles 3, school_settings 1, school_profiles 1, admissions_settings 1, departments 1, teachers 1, students 7, academic_years 1, class_groups 2, admission_applications 7, attendance_sessions 1, attendance_entries 2, storage.objects 23; hitungan lain dicatat di dokumen arsitektur.
+- Storage: bucket media/public-docs public dan admission-docs private; tidak ada perubahan object/bucket. Fungsi SECURITY DEFINER dan FK global perlu tenant review per jalur.
+- Memperbarui bagian 13 `docs/saas-multitenant-architecture.md` dengan bukti production, jumlah row, bucket, FK, risiko privileged RPC, urutan migrasi additive, safety gate, rollback, dan batas bukti.
+- Seluruh operasi Supabase sesi ini read-only. Tidak ada DDL, migration, RLS/policy, Storage, Auth user, secret, data pribadi, atau deployment yang diubah. Backup restore belum diverifikasi.
+- PR #61 tetap menjadi wadah dokumentasi/preflight; update ini menambah temuan produksi. Langkah berikutnya setelah review/merge: backup+restore test, detail audit function/policy/storage, lalu siapkan migration tenant foundation sebagai PR terpisah—belum diterapkan ke production.
+ 
 ## 2026-12-01 — Preflight produksi read-only dan pendalaman tenant impact
 
 - PR #60 sudah dikonfirmasi pengguna merged. Pemeriksaan lanjutan memakai `main` commit `5942f5469beab7db945a9aefaf089acc` (merge commit PR #60).
