@@ -300,3 +300,74 @@ Implementasi migration tenant pertama baru boleh dimulai setelah:
 - strategi rollback dan pengujian dua tenant tersedia.
 
 **Langkah teknis berikutnya:** lengkapi inventory produksi (migration history, jumlah row, relasi dan objek Storage), kemudian buat migration fondasi tenant yang hanya menambah struktur dan melakukan seed tenant awal—tanpa mengubah policy lama atau memutus aplikasi berjalan.
+
+
+## 11. Pemeriksaan source lebih rinci setelah PR #60
+
+Pemeriksaan lanjutan dilakukan pada `main` setelah PR #60 di-merge, commit `5942f5469beab7db9454efaa597a9aefaf089acc`. Tree repository memuat 48 file migration SQL. Pemeriksaan ini tetap statis dan tidak mengakses Supabase production.
+
+### 11.1 Daftar tabel yang ditemukan dalam migration repository
+
+**Platform dan RBAC:** `users`, `roles`, `permissions`, `role_permissions`, `user_roles`, `activity_logs`.
+
+**Konfigurasi sekolah:** `school_settings`, `school_profiles`, `site_settings`.
+
+**CMS:** `departments`, `teachers`, `news_categories`, `news`, `announcements`, `galleries`, `gallery_images`, `achievements`, `events`, `facilities`.
+
+**Siswa dan akademik:** `students`, `student_status_history`, `academic_years`, `class_groups`, `student_class_enrollments`, `student_class_history`.
+
+**Akun portal:** `student_portal_accounts`, `student_portal_registration_requests`, `student_portal_invitations`, `teacher_user_links`, `teacher_account_invitations`.
+
+**Absensi:** `attendance_sessions`, `attendance_entries`, `attendance_entry_history`.
+
+**PPDB:** `admissions_settings`, `admission_applications`, `admission_documents`, `admission_status_events`, `admission_rate_limit_buckets`, `admission_document_upload_authorizations`.
+
+Daftar di atas adalah tabel yang teridentifikasi melalui deklarasi migration repository; sebelum implementasi, tetap cocokkan dengan catalog database remote untuk menemukan tabel tambahan, objek lama, atau migration yang tidak sinkron.
+
+### 11.2 Temuan konkret pada batas aplikasi
+
+1. **Belum ada tenant resolver aktif.** Source tree memiliki `src/proxy.ts.off`, bukan `src/proxy.ts`; file tersebut tidak aktif sebagai Next.js proxy. Tidak ditemukan route tenant slug khusus pada daftar route saat ini. Artinya tenant resolver belum dapat dianggap sudah ada atau berjalan.
+2. **Seluruh route publik saat ini bersifat global.** Halaman seperti `/berita`, `/agenda`, `/guru`, `/jurusan`, `/galeri`, `/fasilitas`, `/prestasi`, `/pengumuman`, profil, dan PPDB harus menerima tenant hasil resolusi sebelum query.
+3. **Query publik menggunakan React `cache()` tanpa argumen tenant.** Contoh `getPublicNews()`, `getPublicTeachers()`, `getPublicDepartments()`, `getSchoolSettings()`, `getSchoolProfile()`, dan `getTheme()` tidak memiliki parameter tenant. Saat multi-tenant diterapkan, tenant harus menjadi argumen eksplisit cache/query atau cache lintas tenant dapat menghasilkan data yang salah.
+4. **Identitas sekolah memakai `maybeSingle()` tanpa filter tenant.** `src/features/school/queries.ts` dan `profile-queries.ts` menganggap hanya ada satu row. Action identitas/profil yang telah dipetakan juga memakai singleton `id=true`.
+5. **Tema global berdasarkan key.** `getTheme()` membaca `site_settings` dengan `key = theme.colors` dan `is_public = true`; tenant perlu menjadi bagian dari scope key.
+6. **Sesi admin mengambil `my_access()` tanpa tenant.** `getSession()` menyimpan satu objek access yang berisi `is_super_admin`, `roles`, dan `permissions`. Kontrak ini harus berubah agar tenant aktif dan membership tervalidasi ikut menentukan permission.
+7. **Semua server action/RPC perlu tenant binding.** Contoh nyata: attendance mengirim `class_group_id` ke RPC, portal siswa mengirim student/request ID, dan PPDB submit/tracking mengirim nomor/token. ID valid saja tidak cukup; RPC harus mengikat target ke tenant context yang benar.
+8. **Public layout dan admin layout belum memilih tenant.** `src/app/(public)/layout.tsx` hanya merender header/footer; `src/app/admin/layout.tsx` memanggil `requireAdmin()` tanpa tenant argument.
+9. **Supabase public client memakai anon key tanpa cookie.** Public data tetap harus dibatasi oleh resolver server dan policy publik tenant-scoped; jangan mengandalkan client tersebut untuk menentukan tenant dari data global.
+10. **Tenant harus menjadi bagian cache dan invalidation.** `revalidatePath()` untuk rute global sekarang belum membedakan tenant. Jika memakai slug route, path dan tag revalidation harus spesifik tenant.
+
+### 11.3 Area source yang masuk gelombang perubahan
+
+- **Resolver dan routing:** `src/app/(public)/layout.tsx`, seluruh route `src/app/(public)/*`, `src/app/admin/layout.tsx`, `src/app/auth/callback/route.ts`, dan konfigurasi route/host. Putuskan kontrak URL slug sebelum mengubah halaman.
+- **Sesi dan RBAC:** `src/lib/auth/session.ts`, `src/lib/rbac/access.ts`, `my_access()`, admin shell/nav, serta semua `requirePermission`.
+- **Query publik:** `src/features/content/public-queries.ts`, `src/features/school/queries.ts`, `profile-queries.ts`, `settings/theme-queries.ts`, pencarian publik, dashboard counts.
+- **Mutasi CMS dan identitas:** semua `src/features/content/*-actions.ts`, `src/features/school/*-actions.ts`, `src/features/settings/theme-actions.ts`.
+- **Domain akademik:** `src/features/students/*-actions.ts`, `src/features/attendance/*`, admin/guru/portal pages dan export API.
+- **PPDB:** `src/features/admissions/actions.ts`, halaman publik submit/tracking, admin PPDB, RPC upload/finalize, rate-limit.
+- **Storage dan audit:** `src/lib/storage/*`, uploader tiap modul, `src/lib/activity/log.ts`, dan seluruh RPC/Storage policy yang memakai object path.
+
+### 11.4 Catatan penting untuk desain migration
+
+- Jangan menambahkan tenant ID pada `auth.users` atau `public.users`; identitas tetap global.
+- Tabel link akun guru/siswa perlu constraint per tenant agar user global dapat memiliki relasi pada sekolah berbeda bila aturan produk mengizinkan.
+- `admission_rate_limit_buckets` perlu strategi scope tenant + IP/identifier; tetap pertahankan digest identifier dan aturan privasi saat ini.
+- Nomor aplikasi PPDB perlu generator tenant/periode yang aman terhadap concurrent request. Jangan sekadar menambahkan tenant_id pada tabel lalu mempertahankan sequence global tanpa definisi nomor yang disepakati.
+- Query public yang memakai `cache()` harus menerima tenant key eksplisit; jangan menyelesaikan tenant dari global mutable state.
+- `src/proxy.ts.off` jangan sekadar diganti nama sebagai solusi tenant. Desain resolver harus sesuai routing Next.js yang benar dan tetap memvalidasi membership di database.
+
+## 12. Preflight production read-only
+
+Ditambahkan skrip `supabase/diagnostics/tenant-migration-preflight-readonly.sql`. Skrip hanya menjalankan SELECT untuk mengumpulkan:
+- keberadaan tabel migration history remote;
+- tabel/kolom public, perkiraan jumlah row, dan status RLS;
+- foreign key, primary/unique constraints, unique indexes;
+- policies, triggers, dan daftar routine public (signature + SECURITY DEFINER/config);
+- bucket Storage dan agregat jumlah objek berdasarkan bucket/segmen folder pertama;
+- statistik tabel.
+
+Skrip sengaja tidak menampilkan isi data siswa/pendaftar, email, token, nama file Storage, secret, atau password. Nilai `n_live_tup` merupakan estimasi statistik, bukan hitungan row pasti. Query migration history diberi instruksi terpisah dan hanya dijalankan bila relasinya tersedia.
+
+**Cara menjalankan dari Android Chrome:** buka Supabase Dashboard proyek yang saat ini dipakai → SQL Editor → New query → buka file skrip di GitHub → salin seluruh SQL → tempel dan Run. Simpan/export hasil tiap result set untuk dianalisis. Bila Dashboard menolak query karena izin, catat pesan error; jangan membagikan service_role key atau kredensial database di chat. Jangan jalankan perintah selain skrip SELECT ini.
+
+**Penting:** skrip ini belum dijalankan oleh assistant dan belum ada akses langsung ke database production. Hasilnya perlu dikirim/diunggah untuk dianalisis sebelum migration tenant dibuat. Jangan melakukan DDL, db push, migration repair, atau perubahan Storage pada tahap preflight.
