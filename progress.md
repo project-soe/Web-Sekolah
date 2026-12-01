@@ -1,3 +1,13 @@
+## 2026-12-01 — Preflight produksi read-only dan pendalaman tenant impact
+
+- PR #60 sudah dikonfirmasi pengguna merged. Pemeriksaan lanjutan memakai `main` commit `5942f5469beab7db945a9aefaf089acc` (merge commit PR #60).
+- Memeriksa 48 file migration SQL pada tree repository dan memperjelas daftar tabel tenant-owned serta area domain: RBAC/platform, identitas sekolah, CMS, siswa/akademik, portal, absensi, PPDB, Storage.
+- Memeriksa source query/session/layout/action secara lebih spesifik. Temuan penting: belum ada tenant resolver aktif (yang ditemukan `src/proxy.ts.off`), route publik masih global, query React `cache()` belum menerima tenant key, `getSchoolSettings/getSchoolProfile/getTheme` belum tenant-scoped, dan `my_access()`/session belum menerima tenant context.
+- Menambahkan `supabase/diagnostics/tenant-migration-preflight-readonly.sql`: skrip SELECT-only untuk migration history presence, tabel/kolom, estimasi row, RLS, FK, unique constraints/index, policies, triggers, routine signatures, Storage buckets, dan agregat jumlah objek per folder awal. Tidak mengambil row PII, token, nama file, atau secret.
+- Memperbarui `docs/saas-multitenant-architecture.md` dengan inventaris konkret, source impact, cache/routing implications, serta instruksi menjalankan preflight lewat Supabase Dashboard dari Android Chrome.
+- Tidak ada query yang dijalankan terhadap Supabase production; tidak ada DDL, migration, data, Storage, secret, atau deployment yang diubah. Preflight harus dijalankan pengguna di Dashboard dan hasilnya diperiksa sebelum migration tenant dibuat.
+- Langkah berikutnya: pengguna menjalankan skrip read-only dan mengirim hasil result set (boleh ekspor CSV atau salin teks). Dari hasil tersebut susun mapping produksi final, migration additive/backfill, serta rollback dan estimasi dampak.
+
 ## 2026-12-01 — Analisis kesiapan SaaS multi-sekolah (arsitektur A)
 
 - Melanjutkan keputusan arsitektur A: satu aplikasi, satu backend Supabase bersama, dan banyak tenant sekolah dengan isolasi data di PostgreSQL RLS/Storage. Analisis didokumentasikan di `docs/saas-multitenant-architecture.md`.
