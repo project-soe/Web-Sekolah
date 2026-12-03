@@ -1,3 +1,10 @@
+## 2026-12-04 — Inventaris kompatibilitas ekstensi restore lokal
+
+- Inventaris pg_available_extensions pada PostgreSQL Termux 18.7 menunjukkan lima ekstensi arsip tersedia (pg_stat_statements, pg_trgm, pgcrypto, unaccent, uuid-ossp), sedangkan supabase_vault tidak tersedia.
+- TOC backup berisi schema terkelola Supabase (auth, extensions, graphql, graphql_public, pgbouncer, realtime, storage, supabase_migrations, vault) serta 980 entri. Target lokal bukan lingkungan Supabase dan tidak memiliki seluruh komponen/role terkelola.
+- Keputusan keselamatan: tidak menjalankan full restore secara membabi buta. Tahap berikutnya memetakan objek schema public dan dependensi ke helper/role Supabase, lalu memilih uji restore lokal terisolasi yang batas keberhasilannya dinyatakan jelas. Full restore Supabase hanya dapat dibuktikan pada target kompatibel Supabase.
+- Tidak ada perubahan pada database production, migration, Storage, Auth, atau deployment. Backup tetap lokal dan tidak dimasukkan ke repository.
+
 ## 2026-12-04 — Persiapan uji pemulihan backup PostgreSQL lokal
 
 - Melanjutkan prosedur backup/restore yang sebelumnya didokumentasikan; pemeriksaan dilakukan pada PostgreSQL lokal native Termux, bukan pada Supabase production.
