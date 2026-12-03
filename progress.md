@@ -4,11 +4,11 @@
 - Cluster PostgreSQL lokal versi 18 sudah berjalan pada port 55432 dengan `listen_addresses=''` dan Unix socket khusus di `$HOME/pg-restore-test/socket`; server menerima koneksi melalui socket.
 - Daftar database lokal berhasil diperiksa. Database yang tersedia: `postgres`, `restore_validation`, `template0`, dan `template1`.
 - Koneksi ke database `restore_validation` berhasil dikonfirmasi dengan `current_database() = restore_validation` dan `current_user = postgres`.
-- Status saat catatan ini dibuat: database target sudah tersedia dan dapat diakses, tetapi **belum dipastikan kosong dan belum dilakukan restore**. Sebelum menjalankan `pg_restore`, periksa isi database target agar tidak menimpa atau mencampur objek dari percobaan sebelumnya.
+- Pemeriksaan struktur `restore_validation` selesai: query `pg_class`/`pg_namespace` hanya menampilkan objek internal `pg_toast` (39 indeks dan 39 tabel TOAST); tidak ditemukan schema/tabel aplikasi non-sistem. Database target dinyatakan kosong dari objek aplikasi dan siap menjadi target restore terisolasi.
 - Backup database produksi yang digunakan berada di penyimpanan lokal bersama Android: `Download/web-sekolah-restore/production-backup.dump`. Arsip sebelumnya telah lolos `pg_restore --list` dan pembacaan ke `/dev/null`; uji restore nyata masih menunggu.
 - Backup file Storage terpisah telah diverifikasi sebelumnya (23 objek; seluruh checksum file objek valid). Backup database dan Storage tetap lokal dan tidak dimasukkan ke repository.
 - Tidak ada koneksi tulis, DDL, migration, perubahan data, Storage, Auth, atau deployment pada Supabase production dalam tahap ini.
-- Langkah berikutnya: inspeksi apakah `restore_validation` benar-benar kosong, tinjau daftar objek/extension pada arsip, lalu lakukan restore terisolasi dengan `pg_restore --exit-on-error` dan simpan log serta exit code. Jika ada error terkait extension/komponen khusus Supabase, analisis log sebelum menentukan apakah restore dianggap berhasil.
+- Langkah berikutnya: tinjau daftar objek/extension pada arsip, lalu lakukan restore terisolasi ke `restore_validation` dengan `pg_restore --exit-on-error` dan simpan log serta exit code. Jika ada error terkait extension/komponen khusus Supabase, analisis log sebelum menentukan apakah restore dianggap berhasil.
 - Batas keselamatan: jangan menjalankan restore ke production; jangan menghapus database lokal sebelum memeriksa isinya; jangan memasukkan connection string, password, token, atau data pribadi ke progress/repository.
  
 ## 2026-12-01 — Pemeriksaan Supabase production read-only dan peta migrasi tenant
