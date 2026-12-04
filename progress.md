@@ -1,3 +1,12 @@
+## 2026-12-04 — Rencana hardening privilege Supabase (belum diterapkan)
+
+- Menambahkan rancangan `docs/supabase-privilege-hardening-plan.md` berdasarkan audit katalog production read-only dan migration source.
+- Temuan tambahan default ACL live: untuk creator `postgres` dan `supabase_admin`, fungsi baru otomatis memberi EXECUTE ke anon/authenticated/service_role; tabel baru memberi DML ke anon/authenticated/service_role; sequence baru memberi hak ke anon/authenticated/service_role.
+- Rencana memisahkan (A) pengetatan default privileges objek baru, (B) perbaikan drift EXECUTE `has_permission(text)` dan event trigger `rls_auto_enable()`, serta (C) audit ACL granular objek lama. Tidak merekomendasikan revoke massal tanpa inventarisasi karena berisiko memutus fitur.
+- Lima endpoint PPDB/undangan publik dipertahankan; dua helper Storage tidak dicabut sebelum policy upload/delete diuji atau desain pengganti dibuktikan. Delapan tabel RLS tanpa policy tetap privat.
+- Menambahkan daftar pengujian lokal/branch dan smoke test HTTP/PostgREST/Storage yang wajib sebelum perubahan production.
+- Tidak ada perubahan production, migration SQL baru, ACL, policy, data, Auth, Storage, konfigurasi, atau deployment. Semua tindakan production tetap memerlukan persetujuan eksplisit.
+
 ## 2026-12-04 — Audit definisi RPC mutasi, undangan, absensi, dan PPDB (read-only)
 
 - Memeriksa definisi live `pg_get_functiondef` untuk RPC siswa, absensi, pendaftaran Portal Siswa, undangan guru, serta endpoint PPDB. Seluruh fungsi yang diperiksa menggunakan `search_path = ''`.
