@@ -1,3 +1,14 @@
+## 2026-12-04 — Rekonsiliasi restore backup dengan GitHub dan Supabase production (read-only)
+
+- Membandingkan `main` repository, README, dokumen arsitektur SaaS, migration SQL, dan metadata Supabase production `nofznzznzjsvnkrmzpwx` tanpa mengubah database.
+- Riwayat migration production berisi 48 versi sampai `20261130120000_school_legal_accreditation`; cocok dengan 48 file migration yang menjadi sumber repository. Tidak ditemukan alasan untuk mengulang pemeriksaan daftar migration.
+- Katalog production saat pemeriksaan: 39 tabel `public`, 27 tabel `auth`, 10 tabel `storage`; seluruh 39 tabel `public` mengaktifkan RLS; 99 policy public, 32 trigger public, 55 fungsi public. Catatan lama 38 tabel public perlu dianggap stale sampai direkonsiliasi; daftar live memuat 39 nama tabel.
+- Konfirmasi dependensi restore dari database live dan migration: role `anon`, `authenticated`, `service_role` serta role admin Supabase tersedia; `public.handle_new_user()` adalah SECURITY DEFINER dan dipanggil trigger `auth.users`; 28 fungsi public merujuk `auth.uid()`, 3 merujuk `auth.users`, dan 1 merujuk `storage.objects`. `storage.objects` mempunyai trigger `protect_delete` dan `update_updated_at_column`; policy Storage memerlukan fungsi seperti `storage.foldername` dan helper public.
+- Extension production mencakup `pg_stat_statements`, `pg_trgm`, `pgcrypto`, `supabase_vault`, `unaccent`, dan `uuid-ossp` (selain plpgsql). Target Termux PG18.7 sebelumnya hanya menyediakan lima extension non-core tersebut; `supabase_vault` tidak tersedia. Production adalah PostgreSQL 17.12 dan memakai schema/role Supabase terkelola (`auth`, `storage`, `realtime`, `vault`, dll.).
+- Tiga bucket production terkonfirmasi: `media` publik (3 MiB), `public-docs` publik (10 MiB), dan `admission-docs` privat (2 MiB). Metadata bucket sesuai batas yang didokumentasikan di migration; Storage memiliki 23 objek.
+- Kesimpulan: backup valid untuk melanjutkan uji pemulihan, tetapi full-fidelity restore Supabase tidak dapat dinyatakan siap pada PostgreSQL Termux polos karena komponen managed Supabase/`supabase_vault` tidak tersedia. Jalur aman berikutnya adalah uji restore aplikasi terisolasi dengan compatibility bootstrap yang eksplisit (roles, `auth.uid()`, tabel referensi Auth/Storage minimum) atau target Supabase-compatible; jangan menjalankan full restore membabi buta.
+- Semua pemeriksaan Supabase sesi ini SELECT-only/metadata. Tidak ada DDL, migration, perubahan row, Auth, Storage, secret, atau deployment. Backup dan objek Storage tetap lokal; tidak ada file backup/data sensitif di repository.
+
 ## 2026-12-04 — Inventaris kompatibilitas ekstensi restore lokal
 
 - Inventaris pg_available_extensions pada PostgreSQL Termux 18.7 menunjukkan lima ekstensi arsip tersedia (pg_stat_statements, pg_trgm, pgcrypto, unaccent, uuid-ossp), sedangkan supabase_vault tidak tersedia.
