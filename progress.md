@@ -1,3 +1,16 @@
+## 2026-12-04 — Preferensi workflow dan audit RLS/RPC/SECURITY DEFINER
+
+- Menambahkan `docs/assistant-workflow-preferences.md` sebagai catatan permanen preferensi kerja: inspeksi dan tes langsung melalui GitHub/Supabase dilakukan proaktif bila tersedia; utamakan pemeriksaan read-only/non-destruktif; minta output Android/Termux hanya untuk kondisi lokal yang tidak dapat diakses; tindakan produksi yang berisiko tetap memerlukan persetujuan eksplisit.
+- Preferensi juga menetapkan bahwa setiap perubahan langsung pada GitHub harus disertai pembaruan `progress.md` dalam sesi yang sama, menggunakan versi dan blob SHA terbaru.
+- Audit langsung Supabase production (SELECT/catalog + Supabase Security Advisor) menemukan 9 SECURITY DEFINER functions yang dapat dieksekusi anon menurut advisor; 4 fungsi PPDB/portal memiliki akses publik yang tampak memang disengaja berdasarkan migrasi (submit aplikasi, tracking, validasi undangan guru, create/finalize upload), sedangkan helper Storage `can_upload_admission_document(text)` dan `can_cleanup_admission_document_upload(text)` juga dapat dipanggil langsung melalui RPC meski dirancang sebagai helper policy Storage. `has_permission(text)` dan event-trigger function `rls_auto_enable()` turut muncul pada daftar advisor; perlu rekonsiliasi ACL katalog aktual terhadap migration.
+- Seluruh SECURITY DEFINER public functions yang diperiksa memakai `search_path = ''`, kecuali `rls_auto_enable()` yang memakai `pg_catalog`; ini mengurangi risiko search_path hijacking. Tetap perlu audit otorisasi internal setiap RPC yang dapat dipanggil authenticated.
+- Supabase Security Advisor juga melaporkan 8 tabel dengan RLS aktif tanpa policy: `admission_document_upload_authorizations`, `admission_rate_limit_buckets`, `admission_status_events`, `attendance_entries`, `attendance_entry_history`, `attendance_sessions`, `teacher_account_invitations`, dan `teacher_user_links`. Kondisi ini dapat disengaja untuk tabel privat selama tidak ada grant akses langsung; perlu verifikasi table grants dan dependensi RPC.
+- Advisor melaporkan Leaked Password Protection Auth belum aktif. Catat sebagai rekomendasi konfigurasi, belum diubah.
+- Dokumentasi Supabase terbaru menyatakan SECURITY DEFINER harus memakai search_path aman dan hak EXECUTE harus dibatasi sesuai fungsi; fungsi publik memang tidak dilindungi RLS sehingga privilege EXECUTE menjadi batas akses utama.
+- Tidak ada DDL, perubahan ACL/policy, migration, row data, Auth, Storage, konfigurasi, atau deployment production. Semua pemeriksaan database bersifat read-only; tidak ada secret/backup/PII yang disimpan ke repository.
+- Commit dokumentasi preferensi: `b783aa5d4ec7d6378402c2bac33ae742e09a852d`.
+- Langkah berikutnya: selesaikan rekonsiliasi ACL efektif vs migration untuk fungsi SECURITY DEFINER dan table grants pada delapan tabel tanpa policy; uji apakah helper Storage yang terekspos dapat memberi informasi berlebih. Jangan mengubah production sebelum rencana perbaikan ditinjau dan disetujui.
+
 ## 2026-12-04 — Rekonsiliasi restore backup dengan GitHub dan Supabase production (read-only)
 
 - Membandingkan `main` repository, README, dokumen arsitektur SaaS, migration SQL, dan metadata Supabase production `nofznzznzjsvnkrmzpwx` tanpa mengubah database.
