@@ -1,0 +1,88 @@
+# Rencana hardening privilege Supabase
+
+Status: rancangan untuk review; **belum diterapkan ke production**.
+
+Project: `Web-Sekolah` (`nofznzznzjsvnkrmzpwx`). Dasar rancangan: audit katalog PostgreSQL live pada 2026-12-04, migration source di repository, dan pemeriksaan definisi RPC. Seluruh query production yang dilakukan untuk audit bersifat read-only.
+
+## Ringkasan temuan yang terkonfirmasi
+
+1. Default privileges schema `public` untuk creator `postgres` dan `supabase_admin` memberi:
+   - EXECUTE fungsi baru kepada `anon`, `authenticated`, dan `service_role`;
+   - hak DML tabel baru kepada `anon` dan `authenticated` (ACL `arwdm`), serta `service_role`;
+   - hak sequence baru kepada `anon`, `authenticated`, dan `service_role` (ACL `rwU`).
+2. Migration `20261123091127_foundation_rbac.sql` secara eksplisit mencabut EXECUTE `public.has_permission(text)` dari `anon`, tetapi ACL live kembali memberi EXECUTE kepada `anon`. Ini adalah privilege drift terkonfirmasi.
+3. Lima endpoint PPDB/undangan memang dirancang untuk publik dan harus tetap bisa dipanggil oleh `anon`: submit aplikasi, tracking aplikasi, validasi undangan guru, pembuatan otorisasi upload, dan finalisasi upload.
+4. Dua helper Storage (`can_upload_admission_document(text)` dan `can_cleanup_admission_document_upload(text)`) saat ini diberi EXECUTE kepada `anon` oleh migration karena dipakai Storage RLS policy. Jangan mencabut grant ini tanpa mendesain ulang policy dan menguji upload/delete.
+5. `rls_auto_enable()` adalah fungsi event trigger, bukan RPC aplikasi. Ia tidak semestinya dapat dieksekusi oleh role API publik.
+6. Delapan tabel RLS tanpa policy tidak memiliki grant langsung kepada `anon`/`authenticated`; ACL-nya hanya `postgres` dan `service_role`. Pertahankan desain privat ini.
+7. Tidak ada bukti dari audit definisi RPC bahwa fungsi mutasi yang diperiksa dapat dilewati tanpa permission/validasi. Namun ini belum menggantikan pengujian HTTP/PostgREST dengan akun nyata.
+
+## Rencana migration bertahap
+
+### Tahap A — rapikan default privileges untuk objek baru
+
+Buat migration baru dengan perintah eksplisit untuk **kedua creator role** dan schema `public`:
+
+```sql
+-- Fungsi baru: jangan otomatis menjadi RPC untuk PUBLIC/anon/authenticated.
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+  REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon, authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
+  REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon, authenticated;
+
+-- Tabel baru: grant harus diberikan eksplisit oleh migration pemilik fitur.
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+  REVOKE ALL ON TABLES FROM anon, authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
+  REVOKE ALL ON TABLES FROM anon, authenticated;
+
+-- Sequence baru: grant harus diberikan eksplisit bila memang dibutuhkan.
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+  REVOKE ALL ON SEQUENCES FROM anon, authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
+  REVOKE ALL ON SEQUENCES FROM anon, authenticated;
+```
+
+Jangan mencabut default grant `service_role` dalam tahap ini. Setelah migration, semua migration fitur baru wajib memberi grant minimal secara eksplisit. Catatan: default privileges hanya mengatur objek yang dibuat setelah perubahan; ini tidak otomatis mengubah ACL objek yang sudah ada.
+
+### Tahap B — perbaiki privilege drift fungsi yang sudah ada
+
+Migration terpisah perlu:
+- `REVOKE ALL ON FUNCTION public.has_permission(text) FROM PUBLIC, anon;`
+- Pastikan `authenticated` dan `service_role` tetap memiliki EXECUTE sesuai migration fondasi.
+- `REVOKE ALL ON FUNCTION public.rls_auto_enable() FROM PUBLIC, anon, authenticated;` (fungsi event trigger tetap dijalankan oleh mekanisme event trigger; uji ownership/privilege sebelum dan sesudah).
+- Jangan mengubah grant lima endpoint publik PPDB/undangan.
+- Jangan mencabut dua helper Storage dari `anon` sampai alternatif policy diuji; pilihan jangka menengah adalah memindah helper ke schema non-exposed yang dapat dipanggil policy, tetapi ini perlu pembuktian di Supabase Storage.
+
+Tahap B harus mengecek overload/signature tepat, bukan hanya nama fungsi.
+
+### Tahap C — audit ACL objek yang sudah ada
+
+Default privilege baru tidak memperbaiki grant berlebih yang sudah melekat pada tabel, sequence, atau fungsi lama. Sebelum perubahan massal:
+- inventarisasi seluruh ACL aktual untuk 39 tabel, 5 sequence, dan 55 fungsi;
+- cocokkan setiap grant `anon`/`authenticated` dengan migration dan kebutuhan aplikasi;
+- pertahankan SELECT publik hanya pada konten yang memang publik dan DML authenticated hanya pada modul CMS/RBAC yang memang memerlukannya;
+- pertahankan akses `service_role` yang dibutuhkan backend;
+- jangan jalankan `REVOKE ALL ON ALL TABLES/SEQUENCES/FUNCTIONS` secara membabi buta karena dapat memutus fitur.
+
+Tahap C menghasilkan migration granular per objek/kelompok fitur, bukan satu revoke global.
+
+## Pengujian wajib sebelum production
+
+1. Terapkan migration A dan B terlebih dahulu pada database restore lokal/branch validation yang mencerminkan ACL, lalu jalankan `tests/database/run.sql` dan seluruh regression test.
+2. Verifikasi katalog default ACL untuk kedua creator role: tidak ada default EXECUTE ke PUBLIC/anon/authenticated; tidak ada default table/sequence grant ke anon/authenticated; service_role tetap sesuai rancangan.
+3. Verifikasi `has_permission(text)`: anon tidak dapat EXECUTE; authenticated dapat; perilaku RBAC tetap benar.
+4. Verifikasi fungsi event trigger tetap terpasang dan migration yang membuat tabel baru tetap berhasil.
+5. Smoke test HTTP/PostgREST: halaman publik, CMS admin/editor, Portal Siswa/Guru, absensi, PPDB submit/tracking, dan upload/cleanup dokumen privat.
+6. Uji Storage dengan anon: hanya exact path yang diterbitkan dapat diunggah; file lain ditolak; finalisasi sekali pakai; cleanup hanya path yang diotorisasi. Uji bucket private tetap tidak dapat dibaca publik.
+7. Catat hasil dan rollback plan. Production hanya boleh diubah setelah review dan persetujuan eksplisit.
+
+## Hal yang belum diputuskan
+
+- Apakah helper Storage dipertahankan sebagai RPC anon atau dipindah ke schema non-exposed.
+- Apakah finalisasi database harus memvalidasi pasangan ekstensi/MIME secara mandiri. Aplikasi saat ini memvalidasi signature byte dan mengirim ekstensi/MIME yang konsisten, tetapi finalisasi SQL tidak menegakkan pasangan itu sendiri.
+- Apakah header IP yang digunakan PPDB sudah dinormalisasi oleh ingress Supabase. Perlu uji request HTTP nyata; jangan menganggap `x-forwarded-for` dari klien selalu tepercaya.
+
+## Batas tindakan
+
+Dokumen ini hanya rencana. Tidak ada perubahan production, migration baru, ACL, policy, data, Auth, Storage, konfigurasi, atau deployment yang dilakukan saat menyusunnya.
