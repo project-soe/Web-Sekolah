@@ -3252,3 +3252,8 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Advisor reports 38 authenticated-callable SECURITY DEFINER routines. This is not automatically a vulnerability; each RPC must be reviewed against its permission/ownership checks in a separate function-surface audit. Do not mass-revoke.
 - Eight RLS-enabled/no-policy tables are internal workflow/history/rate-limit tables; their ACLs currently keep API roles out. Preserve this private design.
 - Auth leaked-password protection is disabled (one warning). This is a separate Supabase Auth configuration change and was not modified; it requires its own review and explicit approval.
+
+### Validasi rollback manual di CI
+
+- Menambahkan assertion khusus untuk `docs/sql-drafts/20261205_harden_public_acl_rollback.sql`: CI menerapkan rollback pada database ephemeral, memeriksa bahwa ACL pra-hardening yang diaudit kembali (MAINTAIN, sequence, routine EXECUTE, default privileges), lalu menerapkan ulang A/B/C dan menjalankan kembali seluruh assertion hardening.
+- Ini memverifikasi syntax dan arah rollback tanpa menyentuh Supabase production. Hasil CI untuk perubahan ini masih menunggu.
