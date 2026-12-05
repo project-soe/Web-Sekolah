@@ -47,8 +47,10 @@ ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
 ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
   GRANT EXECUTE ON FUNCTIONS TO anon, authenticated;
 
+-- postgres originally granted CRUD + PostgreSQL 17 MAINTAIN, not
+-- TRUNCATE/REFERENCES/TRIGGER. supabase_admin had ALL table privileges.
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
-  GRANT ALL PRIVILEGES ON TABLES TO anon, authenticated;
+  GRANT SELECT, INSERT, UPDATE, DELETE, MAINTAIN ON TABLES TO anon, authenticated;
 ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
   GRANT ALL PRIVILEGES ON TABLES TO anon, authenticated;
 
