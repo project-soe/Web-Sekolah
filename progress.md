@@ -3160,3 +3160,14 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Draft SQL berada di `docs/sql-drafts/`; belum menjadi migration resmi karena file migration harus dibuat melalui `supabase migration new` pada CLI project.
 - Belum ada SQL draft yang dijalankan pada database mana pun. Tidak ada perubahan production.
 - Tahap berikutnya: buat migration resmi via CLI, terapkan hanya pada database restore lokal, verifikasi effective default ACL dan trigger/event trigger, lalu regression test.
+
+
+## 2026-12-05 — Migration resmi dan pengujian lokal disiapkan
+
+- Menambahkan dua file migration timestamped pada branch review:
+  - `20261205160000_harden_public_default_privileges.sql`
+  - `20261205160100_harden_public_routine_acl.sql`
+- Menambahkan skrip validasi lokal transaksional di `docs/sql-drafts/20261205_harden_public_acl_local_test.sql`. Skrip memeriksa privilege routine, kelima endpoint PPDB/undangan, dua helper Storage, default ACL untuk objek yang dibuat oleh postgres/supabase_admin, trigger updated_at, serta event trigger RLS. Objek tes di-ROLLBACK.
+- Catatan penting: PostgreSQL global default EXECUTE PUBLIC tidak dapat dibatalkan hanya dengan REVOKE per-schema. Migration A harus mencabut default EXECUTE PUBLIC secara global untuk creator role postgres dan supabase_admin. Ini memengaruhi function baru yang dibuat kedua role di schema mana pun; perlu evaluasi kompatibilitas schema platform non-public sebelum merge.
+- Migration dan test script baru disiapkan di branch review; belum dijalankan pada database lokal maupun production. Tidak ada perubahan Supabase production.
+- Regression test aplikasi/browser belum dimulai. Tahap berikutnya adalah menjalankan migration A/B dan skrip validasi pada database restore lokal, memperbaiki temuan, lalu menjalankan regression test termasuk alur penambahan keanggotaan admin sebelum meminta persetujuan production.
