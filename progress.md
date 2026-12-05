@@ -3358,3 +3358,11 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Ketujuh endpoint PPDB/undangan dan helper Storage yang memang publik tetap dapat dipanggil anon. Dry-run probes telah rollback; tidak ada tabel/function/sequence probe tertinggal.
 - Security Advisor setelah hardening: 7 SECURITY DEFINER callable anon (endpoint PPDB/Storage yang dipertahankan), 37 callable authenticated untuk audit semantik lanjutan, serta leaked-password protection Auth masih nonaktif. Tidak ada konfigurasi Auth yang diubah.
 - PR #66 manajemen keanggotaan admin masih dalam CI; migration membership belum diterapkan dan tidak ada membership/user production yang diubah.
+
+### Fitur keanggotaan admin — branch final
+
+- Branch `feat/admin-membership-final` dibuat langsung dari `main` terkini setelah migration A/B/C diterapkan dan diverifikasi di Supabase production.
+- Halaman `/admin/pengguna`, server actions, RPC migration, fixture grant legacy, dan regression test dibawa ke branch ini.
+- RPC mengizinkan hanya role `admin_sekolah`, `editor`, `operator_ppdb`; role `siswa/guru/super_admin` tidak dikelola dari halaman ini. Direct INSERT/UPDATE/DELETE `authenticated` pada `user_roles` dicabut.
+- Assign role tidak mengaktifkan akun otomatis. Aktivasi eksplisit memerlukan `users:update`, email Auth terverifikasi, dan role admin yang sudah diberikan. Pencabutan role terakhir menonaktifkan akun bila tidak ada role lain.
+- CI sebelumnya pada branch pendahulu PR #66 run #600 lulus seluruhnya; branch final akan menjalankan CI ulang dari main terbaru. Tidak ada akun atau role production yang diubah.
