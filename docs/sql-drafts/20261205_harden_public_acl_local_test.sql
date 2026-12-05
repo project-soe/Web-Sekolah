@@ -64,23 +64,61 @@ BEGIN
      OR has_function_privilege('authenticated','public.__acl_hardening_test_fn()','EXECUTE') THEN
     RAISE EXCEPTION 'FAIL: postgres-created test function exposed by default';
   END IF;
-  -- Legacy sequence ACLs: anon has no access; authenticated only has USAGE
-  -- for the two identity sequences backing tables with direct INSERT grants.
-  IF has_sequence_privilege('anon','public.admission_application_number_seq','USAGE')
-     OR has_sequence_privilege('authenticated','public.admission_application_number_seq','USAGE')
-     OR has_sequence_privilege('anon','public.student_class_history_id_seq','USAGE')
-     OR has_sequence_privilege('anon','public.student_status_history_id_seq','USAGE') THEN
-    RAISE EXCEPTION 'FAIL: public sequence is accessible to anon or PPDB API';
+  -- Legacy sequence ACLs: anon has no privilege on any sequence.
+  IF EXISTS (
+    SELECT 1
+    FROM (VALUES
+      ('admission_application_number_seq'),
+      ('admission_status_events_id_seq'),
+      ('attendance_entry_history_id_seq'),
+      ('student_class_history_id_seq'),
+      ('student_status_history_id_seq')
+    ) seq(name)
+    WHERE has_sequence_privilege('anon',format('public.%I',seq.name),'USAGE')
+       OR has_sequence_privilege('anon',format('public.%I',seq.name),'SELECT')
+       OR has_sequence_privilege('anon',format('public.%I',seq.name),'UPDATE')
+  ) THEN
+    RAISE EXCEPTION 'FAIL: anon retains privilege on a public sequence';
+  END IF;
+
+  -- Authenticated has no access to the PPDB/server-managed sequences or the
+  -- two trigger-managed history sequences; it retains USAGE only for the two
+  -- identity sequences behind tables where direct INSERT is granted.
+  IF EXISTS (
+    SELECT 1
+    FROM (VALUES
+      ('admission_application_number_seq'),
+      ('admission_status_events_id_seq'),
+      ('attendance_entry_history_id_seq')
+    ) seq(name)
+    WHERE has_sequence_privilege('authenticated',format('public.%I',seq.name),'USAGE')
+       OR has_sequence_privilege('authenticated',format('public.%I',seq.name),'SELECT')
+       OR has_sequence_privilege('authenticated',format('public.%I',seq.name),'UPDATE')
+  ) THEN
+    RAISE EXCEPTION 'FAIL: authenticated retains access to a server-managed sequence';
   END IF;
   IF NOT has_sequence_privilege('authenticated','public.student_class_history_id_seq','USAGE')
-     OR NOT has_sequence_privilege('authenticated','public.student_status_history_id_seq','USAGE') THEN
-    RAISE EXCEPTION 'FAIL: authenticated lost required identity sequence USAGE';
-  END IF;
-  IF has_sequence_privilege('authenticated','public.student_class_history_id_seq','SELECT')
+     OR NOT has_sequence_privilege('authenticated','public.student_status_history_id_seq','USAGE')
+     OR has_sequence_privilege('authenticated','public.student_class_history_id_seq','SELECT') = false
      OR has_sequence_privilege('authenticated','public.student_class_history_id_seq','UPDATE')
      OR has_sequence_privilege('authenticated','public.student_status_history_id_seq','SELECT')
      OR has_sequence_privilege('authenticated','public.student_status_history_id_seq','UPDATE') THEN
-    RAISE EXCEPTION 'FAIL: authenticated retained unnecessary sequence SELECT/UPDATE';
+    RAISE EXCEPTION 'FAIL: authenticated identity sequence privileges are not minimal';
+  END IF;
+  IF EXISTS (
+    SELECT 1
+    FROM (VALUES
+      ('admission_application_number_seq'),
+      ('admission_status_events_id_seq'),
+      ('attendance_entry_history_id_seq'),
+      ('student_class_history_id_seq'),
+      ('student_status_history_id_seq')
+    ) seq(name)
+    WHERE NOT has_sequence_privilege('service_role',format('public.%I',seq.name),'USAGE')
+       OR NOT has_sequence_privilege('service_role',format('public.%I',seq.name),'SELECT')
+       OR NOT has_sequence_privilege('service_role',format('public.%I',seq.name),'UPDATE')
+  ) THEN
+    RAISE EXCEPTION 'FAIL: service_role lost existing sequence privileges';
   END IF;
   IF EXISTS (
     SELECT 1 FROM (VALUES
