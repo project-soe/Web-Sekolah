@@ -44,6 +44,7 @@ BEGIN
     RAISE EXCEPTION 'Anonymous role can execute admin membership RPCs';
   END IF;
   IF NOT has_function_privilege('authenticated', 'public.admin_assign_user_role(uuid,uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.admin_activate_user_account(uuid)', 'EXECUTE')
      OR NOT has_function_privilege('authenticated', 'public.admin_remove_user_role(uuid,uuid)', 'EXECUTE') THEN
     RAISE EXCEPTION 'Authenticated role is missing admin membership RPC execution';
   END IF;
@@ -123,8 +124,8 @@ BEGIN
         AND role_id=current_setting('test.role_admin_sekolah_id')::uuid) <> 1 THEN
     RAISE EXCEPTION 'Admin membership was not inserted exactly once';
   END IF;
-  IF NOT (SELECT is_active FROM public.users WHERE id='71000000-0000-4000-8000-000000000002') THEN
-    RAISE EXCEPTION 'Confirmed account was not activated after admin membership assignment';
+  IF (SELECT is_active FROM public.users WHERE id='71000000-0000-4000-8000-000000000002') THEN
+    RAISE EXCEPTION 'Admin role assignment unexpectedly activated the account';
   END IF;
   IF EXISTS (SELECT 1 FROM public.user_roles WHERE user_id='71000000-0000-4000-8000-000000000003') THEN
     RAISE EXCEPTION 'Unconfirmed account unexpectedly received a role';
@@ -135,6 +136,40 @@ BEGIN
   END IF;
 END;
 $membership_assign_assertions$;
+
+SELECT set_config('request.jwt.claim.sub', '71000000-0000-4000-8000-000000000001', false);
+SELECT set_config('test.permissions', 'users:assign_roles,users:update', false);
+SET ROLE authenticated;
+
+DO $membership_activate$
+DECLARE v_failed boolean := false;
+BEGIN
+  PERFORM public.admin_activate_user_account(
+    '71000000-0000-4000-8000-000000000002'
+  );
+
+  BEGIN
+    PERFORM public.admin_activate_user_account(
+      '71000000-0000-4000-8000-000000000001'
+    );
+  EXCEPTION WHEN SQLSTATE '42501' THEN
+    v_failed := true;
+  END;
+  IF NOT v_failed THEN
+    RAISE EXCEPTION 'Account without an admin role was activated';
+  END IF;
+END;
+$membership_activate$;
+
+RESET ROLE;
+
+DO $membership_activation_assertions$
+BEGIN
+  IF NOT (SELECT is_active FROM public.users WHERE id='71000000-0000-4000-8000-000000000002') THEN
+    RAISE EXCEPTION 'Explicit activation did not activate the confirmed admin account';
+  END IF;
+END;
+$membership_activation_assertions$;
 
 SELECT set_config('request.jwt.claim.sub', '71000000-0000-4000-8000-000000000001', false);
 SELECT set_config('test.permissions', 'users:assign_roles,users:update', false);
@@ -191,6 +226,18 @@ BEGIN
   END;
   IF NOT v_failed THEN
     RAISE EXCEPTION 'Non-superadmin account could assign an admin role';
+  END IF;
+
+  v_failed := false;
+  BEGIN
+    PERFORM public.admin_activate_user_account(
+      '71000000-0000-4000-8000-000000000002'
+    );
+  EXCEPTION WHEN SQLSTATE '42501' THEN
+    v_failed := true;
+  END;
+  IF NOT v_failed THEN
+    RAISE EXCEPTION 'Non-superadmin account could activate an admin user';
   END IF;
 END;
 $membership_unauthorized$;
