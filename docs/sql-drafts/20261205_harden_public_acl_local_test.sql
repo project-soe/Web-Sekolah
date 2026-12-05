@@ -25,6 +25,24 @@ BEGIN
      OR NOT has_function_privilege('anon','public.can_cleanup_admission_document_upload(text)','EXECUTE') THEN
     RAISE EXCEPTION 'FAIL: public endpoint or Storage helper lost anon EXECUTE';
   END IF;
+  IF EXISTS (
+    SELECT 1
+    FROM (VALUES
+      ('submit_admission_application'),
+      ('track_admission_application'),
+      ('validate_teacher_account_invitation'),
+      ('create_admission_document_upload'),
+      ('finalize_admission_document_upload')
+    ) expected(name)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM pg_proc p
+      JOIN pg_namespace n ON n.oid=p.pronamespace
+      WHERE n.nspname='public' AND p.proname=expected.name
+        AND has_function_privilege('anon',p.oid,'EXECUTE')
+    )
+  ) THEN
+    RAISE EXCEPTION 'FAIL: one or more public PPDB/invitation endpoints lost anon EXECUTE';
+  END IF;
 END $$;
 
 CREATE TABLE public.__acl_hardening_test_table (id bigint);
