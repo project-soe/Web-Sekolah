@@ -3390,3 +3390,11 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Migration E belum diterapkan ke production; CI branch ini sedang dipersiapkan.
 
 - Pemetaan `settings:update` disesuaikan dengan permission RBAC production: tidak ada permission module `settings`, sehingga audit settings memakai `school:update`. Test kini memverifikasi event settings juga dapat dicatat oleh admin sekolah.
+
+### PR #69 merged — activity log RPC permission-gated
+
+- PR #69 `security(db): gate activity log RPC by module permissions` merged ke `main`; CI run #612 lulus seluruhnya (database regression, lint, typecheck, unit, build).
+- Migration E `harden_activity_log_rpc` berhasil diterapkan ke Supabase production (version `20261205104422`). `log_activity` tetap SECURITY DEFINER dengan empty search_path, tetapi non-auth event kini memerlukan permission yang cocok dengan module/action. Login/logout tetap tersedia untuk akun aktif.
+- `anon` tidak dapat EXECUTE `log_activity`; authenticated/service_role tetap dapat. Direct INSERT pada `activity_logs` juga tidak diberikan ke authenticated.
+- Hosted transaction smoke test dengan role nyata siswa, admin_sekolah, operator_ppdb, editor, super_admin berhasil: siswa hanya dapat menulis login/logout; lintas modul ditolak; mapping settings/student portal/teacher accounts/admissions/users berhasil; sanitasi password/token tetap berjalan. Seluruh auth user, profile, role membership, dan log uji di-ROLLBACK dan diverifikasi tidak tertinggal.
+- Security Advisor kini menunjukkan 7 SECURITY DEFINER anon yang memang dipertahankan untuk alur PPDB/Storage berbasis token, 40 SECURITY DEFINER authenticated yang perlu dipahami sebagai RPC permission-gated/workflow; leaked-password protection Auth masih disabled (tidak ada upgrade/config Auth dilakukan).
