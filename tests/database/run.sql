@@ -2120,3 +2120,6 @@ ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
 \echo '11. Apply admin membership management and run regression assertions'
 \i supabase/migrations/20261205170000_admin_user_membership_management.sql
 \i tests/database/admin_user_membership.sql
+\echo '12. Harden activity log RPC and run permission regression'
+\i supabase/migrations/20261205180000_harden_activity_log_rpc.sql
+\i tests/database/activity_log_security.sql

@@ -3380,3 +3380,13 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 
 - GitHub Actions push ke main run #607 selesai SUCCESS seluruhnya: lint, typecheck, unit, build, database-tests, serta concurrency regression. Source dan database migration membership sudah sinkron.
 - Status deployment Cloudflare Workers belum dapat diverifikasi dari koneksi GitHub/Supabase yang tersedia; URL workers.dev juga tidak dapat dibaca oleh pemeriksa web eksternal. Karena itu belum mengklaim browser smoke test lulus. Route dan RPC sudah siap; konfirmasi deployment live menjadi satu-satunya prasyarat sebelum uji Chrome.
+
+### Temuan audit lanjutan — RPC log_activity
+
+- Setelah hardening A/B/C/D, audit 37 SECURITY DEFINER callable authenticated menemukan `public.log_activity` hanya memeriksa akun aktif dan punya role; setiap authenticated user ber-role (termasuk siswa) dapat memalsukan event modul lain.
+- Branch `security/harden-activity-log-rpc` menambahkan migration E: `log_activity` kini mensyaratkan permission sesuai modul/action. Event login/logout tetap diizinkan untuk akun aktif; `student_portal`, `teacher_accounts`, `users`, `admissions`, dan upload/status-change memiliki mapping permission eksplisit.
+- `anon` dicabut dari EXECUTE; authenticated/service_role tetap dapat memanggil RPC, tetapi pemeriksaan permission dijalankan di dalam SECURITY DEFINER.
+- Test PostgreSQL menutup kasus: izin modul cocok, izin modul lain ditolak, auth hanya login/logout, mapping student portal/teacher accounts/admissions/users, dan sanitasi password/token pada `changes`.
+- Migration E belum diterapkan ke production; CI branch ini sedang dipersiapkan.
+
+- Pemetaan `settings:update` disesuaikan dengan permission RBAC production: tidak ada permission module `settings`, sehingga audit settings memakai `school:update`. Test kini memverifikasi event settings juga dapat dicatat oleh admin sekolah.
