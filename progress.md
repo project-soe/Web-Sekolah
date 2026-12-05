@@ -3270,3 +3270,6 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Memperbaiki dokumentasi rollback agar jelas: skrip rollback memang dijalankan hanya di PostgreSQL ephemeral CI untuk menguji reversibilitas, tidak pernah dijalankan pada Supabase hosted/production.
 - CI sebelumnya juga mengungkap asumsi katalog default PUBLIC EXECUTE. Assertion rollback kini membuat fungsi probe baru sebagai `postgres` dan `supabase_admin`, lalu memeriksa ACL efektif; ini menguji perilaku default PostgreSQL tanpa mengharuskan baris override `pg_default_acl` tetap ada.
 - CI terbaru setelah perbaikan fixture service_role dan probe rollback sedang berjalan. Tunggu run final untuk status A/B/C + rollback + re-apply.
+
+- Rollback behavioral test berikutnya menunjukkan fixture CI belum merepresentasikan default ACL pra-hardening pada schema public (anon/authenticated grants pada functions/tables/sequences). Production memiliki default tersebut; fixture sebelumnya hanya meniru grant sequence service_role.
+- Menambahkan setup default ACL pra-hardening tepat setelah regression test lama dan sebelum migration A/B/C. Dengan begitu CI dapat menguji siklus: ACL awal ter-audit → A/B/C → assertion hardening → rollback → assertion ACL awal → A/B/C ulang → assertion hardening ulang. Perubahan hanya pada PostgreSQL ephemeral.
