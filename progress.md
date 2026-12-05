@@ -3310,3 +3310,12 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Komentar Cloudflare pada PR #63 mengonfirmasi preview deployment sukses untuk commit `6660d27d16cb286ffd510834705ecca5b2e2fc72`: `https://e67cbd49-web-sekolah.soegenglz7.workers.dev` (status Deployed).
 - Percobaan membuka URL melalui kanal web/browser yang tersedia di sesi ini ditolak/tidak dapat diakses, dan runtime container tidak memiliki DNS/internet. Karena itu status deployment terkonfirmasi dari Cloudflare bot, tetapi HTTP/browser smoke test belum dilakukan.
 - Route manajemen keanggotaan admin tetap belum ada di source `main`; browser QA tambah anggota belum siap. Jangan menganggap preview deployment sebagai bukti fitur membership tersedia.
+
+### Koreksi hosted compatibility migration A — 2026-12-05
+
+- Setelah PR #63 masuk `main`, pemeriksaan dokumentasi resmi Supabase menemukan bahwa default privileges internal `supabase_admin` tidak dapat diubah oleh role `postgres` pada hosted Supabase. Read-only query production mengonfirmasi `pg_has_role('postgres','supabase_admin','MEMBER') = false` dan `USAGE = false`.
+- Karena itu migration A yang semula mengubah default ACL `supabase_admin` berpotensi gagal di production. Belum ada migration A/B/C yang diterapkan ke production.
+- Branch `fix/supabase-admin-default-privileges` memperbaiki migration A agar hanya mengubah default privileges milik `postgres`; default platform `supabase_admin` dibiarkan apa adanya. Objek aplikasi baru di schema public wajib dibuat sebagai `postgres`, bukan `supabase_admin`.
+- Test lokal diperbarui: probe objek yang dibuat sebagai `supabase_admin` harus tetap menunjukkan grant platform; test tambahan memastikan role creator biasa tidak dapat mengubah default privileges `supabase_admin`. Rollback script tidak lagi mencoba mengubah default `supabase_admin`.
+- Dokumen audit dan rencana hardening diperbarui dengan batasan role internal dan referensi Supabase KB. CI baru untuk corrective PR belum dijalankan.
+- PR #63 sudah merged ke `main`, tetapi hanya migration files yang masuk repo; tidak ada migration Supabase production yang dijalankan. PR #64 (keanggotaan admin) menunggu branch ini selesai agar testnya memakai migration A yang kompatibel.
