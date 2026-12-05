@@ -23,6 +23,7 @@ const implementedRoutes = new Set([
   "/admin/kelas",
   "/admin/absensi",
   "/admin/ppdb",
+  "/admin/pengguna",
 ]);
 
 const permissionByHref: Record<string, string> = {
@@ -36,6 +37,7 @@ const permissionByHref: Record<string, string> = {
   "/admin/kelas": "classes:view",
   "/admin/absensi": "attendance:view_all",
   "/admin/ppdb": "admissions:view",
+  "/admin/pengguna": "users:assign_roles",
   "/admin/berita": "news:view",
   "/admin/kategori-berita": "news:view",
   "/admin/pengumuman": "announcements:view",
