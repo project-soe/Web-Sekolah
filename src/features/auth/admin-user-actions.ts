@@ -68,3 +68,28 @@ export async function removeAdminRole(formData: FormData): Promise<void> {
   revalidatePath("/admin/pengguna");
   redirect("/admin/pengguna?saved=hapus");
 }
+export async function activateAdminUser(formData: FormData): Promise<void> {
+  const userId = String(formData.get("user_id") ?? "");
+  if (!UUID_PATTERN.test(userId)) redirect("/admin/pengguna?error=validasi");
+
+  await requirePermission("users:update");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_activate_user_account", {
+    p_user_id: userId,
+  });
+
+  if (error) {
+    console.error("[admin:users] Account activation failed:", error.code);
+    redirect("/admin/pengguna?error=" + (error.code === "42501" ? "ditolak" : error.code === "P0002" ? "akun" : "simpan"));
+  }
+
+  await logActivity(supabase, {
+    action: "update",
+    module: "users",
+    entityType: "user",
+    entityId: userId,
+    summary: "Mengaktifkan akun admin",
+  });
+  revalidatePath("/admin/pengguna");
+  redirect("/admin/pengguna?saved=aktifkan");
+}
