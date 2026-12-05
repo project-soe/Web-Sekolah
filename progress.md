@@ -3244,3 +3244,11 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Menyiapkan rollback manual terpisah `docs/sql-drafts/20261205_harden_public_acl_rollback.sql`. Isinya membalik A/B/C ke ACL pra-hardening yang tercatat dalam audit, termasuk mengembalikan MAINTAIN, grant sequence, EXECUTE trigger/event, dan default ACL lama. File diberi peringatan eksplisit dan tidak dipanggil CI; tidak dijalankan.
 - Production re-check setelah CI tetap menunjukkan 48 migration terakhir hingga `20261130120000_school_legal_accreditation`; anon masih memiliki EXECUTE drift/sequence dan authenticated masih memiliki MAINTAIN. Ini mengonfirmasi tidak ada perubahan production dari pekerjaan ini.
 - Review rollback: default table grants dibedakan sesuai audit asli—creator `postgres` dipulihkan ke SELECT/INSERT/UPDATE/DELETE/MAINTAIN, sedangkan `supabase_admin` ke ALL. Ini menghindari rollback yang tanpa sengaja menambah TRUNCATE/REFERENCES/TRIGGER untuk default milik postgres.
+
+### Supabase Security Advisor baseline (read-only, 2026-12-05)
+
+- Security checks complete; performance advisor returned no findings.
+- Advisor reports 9 anon-callable SECURITY DEFINER routines. Of these, migration B targets the unintended drift `has_permission(text)` and event-trigger `rls_auto_enable()`; five PPDB/invitation RPCs and two Storage policy helpers remain intentionally callable by anon.
+- Advisor reports 38 authenticated-callable SECURITY DEFINER routines. This is not automatically a vulnerability; each RPC must be reviewed against its permission/ownership checks in a separate function-surface audit. Do not mass-revoke.
+- Eight RLS-enabled/no-policy tables are internal workflow/history/rate-limit tables; their ACLs currently keep API roles out. Preserve this private design.
+- Auth leaked-password protection is disabled (one warning). This is a separate Supabase Auth configuration change and was not modified; it requires its own review and explicit approval.
