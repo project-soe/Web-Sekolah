@@ -3,12 +3,12 @@
 
 BEGIN;
 
-INSERT INTO public.roles (id, slug, name, is_system) VALUES
-  ('72000000-0000-4000-8000-000000000001', 'super_admin', 'Super Admin', true),
-  ('72000000-0000-4000-8000-000000000002', 'admin_sekolah', 'Admin Sekolah', true),
-  ('72000000-0000-4000-8000-000000000003', 'editor', 'Editor', true),
-  ('72000000-0000-4000-8000-000000000004', 'operator_ppdb', 'Operator PPDB', true),
-  ('72000000-0000-4000-8000-000000000005', 'siswa', 'Siswa', true)
+INSERT INTO public.roles (slug, name, is_system) VALUES
+  ('super_admin', 'Super Admin', true),
+  ('admin_sekolah', 'Admin Sekolah', true),
+  ('editor', 'Editor', true),
+  ('operator_ppdb', 'Operator PPDB', true),
+  ('siswa', 'Siswa', true)
 ON CONFLICT (slug) DO NOTHING;
 
 INSERT INTO auth.users (id, email, email_confirmed_at) VALUES
@@ -28,7 +28,7 @@ ON CONFLICT (id) DO NOTHING;
 INSERT INTO public.user_roles (user_id, role_id)
 VALUES (
   '71000000-0000-4000-8000-000000000004',
-  '72000000-0000-4000-8000-000000000005'
+  (SELECT id FROM public.roles WHERE slug='siswa')
 )
 ON CONFLICT DO NOTHING;
 
@@ -59,19 +59,19 @@ DECLARE
 BEGIN
   PERFORM public.admin_assign_user_role(
     '71000000-0000-4000-8000-000000000002',
-    '72000000-0000-4000-8000-000000000002'
+    (SELECT id FROM public.roles WHERE slug='admin_sekolah')
   );
   -- Repeating the same assignment must be idempotent.
   PERFORM public.admin_assign_user_role(
     '71000000-0000-4000-8000-000000000002',
-    '72000000-0000-4000-8000-000000000002'
+    (SELECT id FROM public.roles WHERE slug='admin_sekolah')
   );
 
   v_failed := false;
   BEGIN
     PERFORM public.admin_assign_user_role(
       '71000000-0000-4000-8000-000000000003',
-      '72000000-0000-4000-8000-000000000002'
+      (SELECT id FROM public.roles WHERE slug='admin_sekolah')
     );
   EXCEPTION WHEN SQLSTATE '42501' THEN
     v_failed := true;
@@ -84,7 +84,7 @@ BEGIN
   BEGIN
     PERFORM public.admin_assign_user_role(
       '71000000-0000-4000-8000-000000000004',
-      '72000000-0000-4000-8000-000000000002'
+      (SELECT id FROM public.roles WHERE slug='admin_sekolah')
     );
   EXCEPTION WHEN SQLSTATE '42501' THEN
     v_failed := true;
@@ -97,7 +97,7 @@ BEGIN
   BEGIN
     PERFORM public.admin_assign_user_role(
       '71000000-0000-4000-8000-000000000002',
-      '72000000-0000-4000-8000-000000000005'
+      (SELECT id FROM public.roles WHERE slug='siswa')
     );
   EXCEPTION WHEN SQLSTATE '42501' THEN
     v_failed := true;
@@ -114,7 +114,7 @@ DO $membership_assign_assertions$
 BEGIN
   IF (SELECT count(*) FROM public.user_roles
       WHERE user_id='71000000-0000-4000-8000-000000000002'
-        AND role_id='72000000-0000-4000-8000-000000000002') <> 1 THEN
+        AND role_id=(SELECT id FROM public.roles WHERE slug='admin_sekolah')) <> 1 THEN
     RAISE EXCEPTION 'Admin membership was not inserted exactly once';
   END IF;
   IF NOT (SELECT is_active FROM public.users WHERE id='71000000-0000-4000-8000-000000000002') THEN
@@ -124,7 +124,7 @@ BEGIN
     RAISE EXCEPTION 'Unconfirmed account unexpectedly received a role';
   END IF;
   IF EXISTS (SELECT 1 FROM public.user_roles WHERE user_id='71000000-0000-4000-8000-000000000004'
-    AND role_id='72000000-0000-4000-8000-000000000002') THEN
+    AND role_id=(SELECT id FROM public.roles WHERE slug='admin_sekolah')) THEN
     RAISE EXCEPTION 'Student account unexpectedly received admin role';
   END IF;
 END;
@@ -140,11 +140,11 @@ DECLARE
 BEGIN
   PERFORM public.admin_assign_user_role(
     '71000000-0000-4000-8000-000000000002',
-    '72000000-0000-4000-8000-000000000003'
+    (SELECT id FROM public.roles WHERE slug='editor')
   );
   PERFORM public.admin_remove_user_role(
     '71000000-0000-4000-8000-000000000002',
-    '72000000-0000-4000-8000-000000000002'
+    (SELECT id FROM public.roles WHERE slug='admin_sekolah')
   );
 
 END;
@@ -156,14 +156,14 @@ DO $membership_remove_assertions$
 BEGIN
   IF EXISTS (SELECT 1 FROM public.user_roles
     WHERE user_id='71000000-0000-4000-8000-000000000002'
-      AND role_id='72000000-0000-4000-8000-000000000002') THEN
+      AND role_id=(SELECT id FROM public.roles WHERE slug='admin_sekolah')) THEN
     RAISE EXCEPTION 'Requested admin role was not removed';
   END IF;
   IF NOT (SELECT is_active FROM public.users WHERE id='71000000-0000-4000-8000-000000000002') THEN
     RAISE EXCEPTION 'Account with another remaining role was incorrectly deactivated';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public.user_roles WHERE user_id='71000000-0000-4000-8000-000000000002'
-    AND role_id='72000000-0000-4000-8000-000000000003') THEN
+    AND role_id=(SELECT id FROM public.roles WHERE slug='editor')) THEN
     RAISE EXCEPTION 'Remaining editor role was removed unexpectedly';
   END IF;
 END;
@@ -178,7 +178,7 @@ BEGIN
   BEGIN
     PERFORM public.admin_assign_user_role(
       '71000000-0000-4000-8000-000000000003',
-      '72000000-0000-4000-8000-000000000004'
+      (SELECT id FROM public.roles WHERE slug='operator_ppdb')
     );
   EXCEPTION WHEN SQLSTATE '42501' THEN
     v_failed := true;
@@ -195,7 +195,7 @@ SELECT set_config('test.permissions', 'users:assign_roles,users:update', false);
 SET ROLE authenticated;
 SELECT public.admin_remove_user_role(
   '71000000-0000-4000-8000-000000000002',
-  '72000000-0000-4000-8000-000000000003'
+  (SELECT id FROM public.roles WHERE slug='editor')
 );
 RESET ROLE;
 
