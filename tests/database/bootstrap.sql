@@ -85,7 +85,7 @@ create table public.user_roles (
   primary key (user_id, role_id)
 );
 -- Simulate legacy direct membership DML grants so the feature migration proves it revokes them.
-grant insert, delete on public.user_roles to authenticated;
+grant insert, update, delete on public.user_roles to authenticated;
 
 create table public.departments (
   id uuid primary key,
