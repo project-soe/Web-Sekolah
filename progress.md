@@ -3229,3 +3229,14 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Rerun setelah fixture `activity_logs` menemukan gap kedua pada fixture: objek sequence CI belum mewarisi grant `service_role` yang memang ada di production. Migration C tidak mencabut grant tersebut; assertion membuktikan fixture kurang lengkap.
 - Menambahkan default sequence grant service_role untuk creator postgres dan supabase_admin di bootstrap CI, mengikuti ACL production yang diaudit. Assertion service_role tetap dipertahankan (USAGE/SELECT/UPDATE untuk kelima sequence).
 - Menunggu CI terbaru; jika gagal lagi, diagnosis berdasarkan log job dan perbaiki fixture/test secara spesifik, bukan melemahkan migration.
+
+### Hasil CI final hardening A/B/C — run #554
+
+- CI PostgreSQL 17 ephemeral pada commit `126227d8f3822980515e66f74c028d2793e79b2f` **SUCCESS**.
+- Job `database-tests` lulus: migration regression, migration A/B/C, assertion default ACL/routine/sequence/MAINTAIN, trigger dan event trigger, PPDB/Storage DB assertions, serta tes konkurensi aktivasi tahun ajaran dan kapasitas kelas.
+- Job `check` lulus: install frozen lockfile, lint, typecheck, unit test, dan build.
+- Migration C memetakan sequence: anon tidak punya SELECT/UPDATE/USAGE pada lima sequence; authenticated hanya punya USAGE pada dua identity sequence yang perlu untuk direct INSERT dan tidak punya SELECT/UPDATE; service_role mempertahankan USAGE/SELECT/UPDATE. MAINTAIN dicabut dari 12 tabel.
+- Fixture CI dilengkapi activity_logs dan default sequence grants service_role berdasarkan audit production; migration tetap gagal tertutup bila objek wajib tidak ada.
+- Production tetap read-only dan belum berubah. CI tidak menggantikan full restore production maupun smoke test HTTP/PostgREST/Storage hosted. Tidak ada merge, deployment, migration production, atau perubahan ACL production.
+- Audit juga memastikan route admin saat ini belum memiliki halaman manajemen membership/role; `/admin/akses-siswa` khusus verifikasi pendaftaran Portal Siswa dan `/admin/pengaturan` hanya tema. Browser test penambahan keanggotaan admin belum siap sampai UI/aksi membership tersedia dan diuji di preview.
+- Langkah berikutnya: final review migration A/B/C dan rollback plan; lalu siapkan jalur hosted validation/preview tanpa menyentuh production. Setelah itu lanjutkan fitur membership admin sebagai pekerjaan terpisah sebelum browser QA.
