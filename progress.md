@@ -3319,3 +3319,9 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Implementasi halaman `/admin/pengguna` dan RPC assign/remove admin role dipindahkan ke branch ini; test runner sekarang menjalankan migration membership setelah A/B/C dan rollback/re-apply ACL.
 - Akun hanya dapat diberi role admin setelah email Auth terkonfirmasi; role siswa ditolak; role Super Admin tetap di luar UI; akun dinonaktifkan bila role terakhir dicabut. Direct INSERT/DELETE user_roles untuk authenticated dicabut.
 - Belum ada perubahan akun/role/data production. CI untuk branch feature belum dijalankan sampai PR dibuat.
+
+### Perbaikan awal hasil CI PR #64
+
+- Run #582 menemukan dua masalah: action log menggunakan literal yang tidak termasuk `ActivityAction`, dan fixture test mengasumsikan UUID role tetap padahal migration fixture sudah men-seed role dengan UUID berbeda.
+- Server action kini memakai action log `create`/`delete` yang didukung; test mengambil role ID berdasarkan slug agar deterministik terhadap seed fixture.
+- Perlu menunggu rerun CI setelah commit perbaikan; tidak ada data production yang diubah.
