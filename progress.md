@@ -3340,3 +3340,10 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - PR #66 `feat(admin): add secure admin membership management` dibuat ulang dari `main` setelah PR #65 merged, sehingga test runner memakai migration A yang sudah kompatibel dengan hosted Supabase.
 - Desain final memisahkan assign role dari aktivasi akun. `users.is_active` default production adalah false; role assignment tidak mengaktifkan akun otomatis. Aktivasi eksplisit hanya untuk akun terverifikasi yang sudah punya role admin.
 - PR #66 menunggu CI lengkap; tidak ada perubahan akun/role/data production.
+
+### Hosted Supabase dry-run A/B/C berhasil — siap penerapan
+
+- Setelah PR #65 merge, ketiga migration A/B/C dijalankan sekali dalam satu transaksi hosted Supabase lalu di-ROLLBACK. Seluruh perintah DDL/ACL berhasil pada role production dan seluruh assertion lulus.
+- Dry-run memverifikasi `has_permission` grant plan, fungsi trigger/event tidak lagi dapat dipanggil API, tujuh endpoint PPDB/Storage tetap callable anon, MAINTAIN hilang pada 12 tabel, lima sequence mempertahankan service_role grants dan hanya dua identity sequence memberi USAGE ke authenticated, serta default `supabase_admin` tidak berubah.
+- Dry-run kedua membuat function/table/sequence probe sebagai postgres dan memastikan default ACL pra-hardening kembali setelah ROLLBACK. Probe seluruhnya ikut rollback; migration history production tetap sampai `20261130120000`.
+- Tidak ada perubahan permanen dari dry-run. Dengan izin penuh yang diberikan user, penerapan A/B/C ke production akan dilakukan bertahap, disertai verifikasi sesudah tiap migration.
