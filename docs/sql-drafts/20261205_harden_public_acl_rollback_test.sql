@@ -1,6 +1,18 @@
 -- CI-only assertions for the manual rollback draft.
 -- This runs only against the disposable PostgreSQL fixture after rollback.sql.
 
+BEGIN;
+
+-- Probe functions distinguish a restored built-in global PUBLIC EXECUTE default
+-- from an explicit schema-only grant. DDL is rolled back at the end of this test.
+CREATE FUNCTION public.__acl_rollback_probe_postgres()
+RETURNS integer LANGUAGE sql AS 'SELECT 1';
+
+SET LOCAL ROLE supabase_admin;
+CREATE FUNCTION public.__acl_rollback_probe_supabase_admin()
+RETURNS integer LANGUAGE sql AS 'SELECT 1';
+RESET ROLE;
+
 DO $$
 DECLARE
   creator text;
@@ -69,19 +81,23 @@ BEGIN
     RAISE EXCEPTION 'ROLLBACK FAIL: original routine EXECUTE privileges were not restored';
   END IF;
 
-  -- Global PUBLIC EXECUTE and public-schema API defaults restored.
+  -- Global PUBLIC EXECUTE is PostgreSQL's built-in baseline and may be
+  -- represented by the absence of a pg_default_acl row. Verify effective
+  -- behavior by creating a function as each creator role.
   IF NOT EXISTS (
-    SELECT 1 FROM pg_default_acl d
-    CROSS JOIN LATERAL aclexplode(d.defaclacl) a
-    WHERE d.defaclrole='postgres'::regrole AND d.defaclnamespace=0
-      AND d.defaclobjtype='f' AND a.grantee=0 AND a.privilege_type='EXECUTE'
+    SELECT 1 FROM pg_proc p
+    CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+    WHERE p.proname='__acl_rollback_probe_postgres'
+      AND p.proowner='postgres'::regrole
+      AND a.grantee=0 AND a.privilege_type='EXECUTE'
   ) OR NOT EXISTS (
-    SELECT 1 FROM pg_default_acl d
-    CROSS JOIN LATERAL aclexplode(d.defaclacl) a
-    WHERE d.defaclrole='supabase_admin'::regrole AND d.defaclnamespace=0
-      AND d.defaclobjtype='f' AND a.grantee=0 AND a.privilege_type='EXECUTE'
+    SELECT 1 FROM pg_proc p
+    CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+    WHERE p.proname='__acl_rollback_probe_supabase_admin'
+      AND p.proowner='supabase_admin'::regrole
+      AND a.grantee=0 AND a.privilege_type='EXECUTE'
   ) THEN
-    RAISE EXCEPTION 'ROLLBACK FAIL: global PUBLIC EXECUTE defaults were not restored';
+    RAISE EXCEPTION 'ROLLBACK FAIL: global PUBLIC EXECUTE default behavior was not restored';
   END IF;
 
   FOREACH creator IN ARRAY ARRAY['postgres','supabase_admin'] LOOP
@@ -165,3 +181,7 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
+
+DROP FUNCTION public.__acl_rollback_probe_postgres();
+DROP FUNCTION public.__acl_rollback_probe_supabase_admin();
+ROLLBACK;
