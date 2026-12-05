@@ -84,6 +84,8 @@ create table public.user_roles (
   created_at timestamptz not null default now(),
   primary key (user_id, role_id)
 );
+-- Simulate legacy direct membership DML grants so the membership migration proves it revokes them.
+grant insert, update, delete on public.user_roles to authenticated;
 
 create table public.departments (
   id uuid primary key,
