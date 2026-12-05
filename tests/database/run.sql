@@ -2084,6 +2084,7 @@ reset role;
 \echo '7. Apply public ACL hardening migrations A and B'
 \i supabase/migrations/20261205160000_harden_public_default_privileges.sql
 \i supabase/migrations/20261205160100_harden_public_routine_acl.sql
+\i supabase/migrations/20261205160200_harden_legacy_relation_acl.sql
 
 \echo '8. Verify hardening ACLs, platform defaults, and trigger behavior'
 \i docs/sql-drafts/20261205_harden_public_acl_local_test.sql
