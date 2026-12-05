@@ -2102,9 +2102,9 @@ ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
   GRANT ALL PRIVILEGES ON SEQUENCES TO anon, authenticated;
 
 \echo '7. Apply public ACL hardening migrations A and B'
-\i supabase/migrations/20261205160000_harden_public_default_privileges.sql
-\i supabase/migrations/20261205160100_harden_public_routine_acl.sql
-\i supabase/migrations/20261205160200_harden_legacy_relation_acl.sql
+\i supabase/migrations/20261205102933_harden_public_default_privileges.sql
+\i supabase/migrations/20261205102945_harden_public_routine_acl.sql
+\i supabase/migrations/20261205103015_harden_legacy_relation_acl.sql
 
 \echo '8. Verify hardening ACLs, platform defaults, and trigger behavior'
 \i docs/sql-drafts/20261205_harden_public_acl_local_test.sql
@@ -2113,13 +2113,13 @@ ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
 \i docs/sql-drafts/20261205_harden_public_acl_rollback_test.sql
 
 \echo '10. Reapply A/B/C and verify the final hardened state again'
-\i supabase/migrations/20261205160000_harden_public_default_privileges.sql
-\i supabase/migrations/20261205160100_harden_public_routine_acl.sql
-\i supabase/migrations/20261205160200_harden_legacy_relation_acl.sql
+\i supabase/migrations/20261205102933_harden_public_default_privileges.sql
+\i supabase/migrations/20261205102945_harden_public_routine_acl.sql
+\i supabase/migrations/20261205103015_harden_legacy_relation_acl.sql
 \i docs/sql-drafts/20261205_harden_public_acl_local_test.sql
 \echo '11. Apply admin membership management and run regression assertions'
-\i supabase/migrations/20261205170000_admin_user_membership_management.sql
+\i supabase/migrations/20261205103516_admin_user_membership_management.sql
 \i tests/database/admin_user_membership.sql
 \echo '12. Harden activity log RPC and run permission regression'
-\i supabase/migrations/20261205180000_harden_activity_log_rpc.sql
+\i supabase/migrations/20261205104422_harden_activity_log_rpc.sql
 \i tests/database/activity_log_security.sql
