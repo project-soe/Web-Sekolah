@@ -110,7 +110,7 @@ BEGIN
           AND d.defaclobjtype='f'
           AND a.grantee=v_grantee::regrole AND a.privilege_type='EXECUTE'
       ) THEN
-        RAISE EXCEPTION 'ROLLBACK FAIL: function default missing for creator %, grantee %',creator,grantee;
+        RAISE EXCEPTION 'ROLLBACK FAIL: function default missing for creator %, grantee %',v_creator,v_grantee;
       END IF;
       IF NOT EXISTS (
         SELECT 1 FROM pg_default_acl d
@@ -134,7 +134,7 @@ BEGIN
           AND d.defaclobjtype='S'
           AND a.grantee=v_grantee::regrole AND a.privilege_type='UPDATE'
       ) THEN
-        RAISE EXCEPTION 'ROLLBACK FAIL: sequence defaults missing for creator %, grantee %',creator,grantee;
+        RAISE EXCEPTION 'ROLLBACK FAIL: sequence defaults missing for creator %, grantee %',v_creator,v_grantee;
       END IF;
     END LOOP;
   END LOOP;
@@ -156,7 +156,7 @@ BEGIN
         AND d.defaclobjtype='r'
         AND a.grantee='authenticated'::regrole AND a.privilege_type=v_privilege
     ) THEN
-      RAISE EXCEPTION 'ROLLBACK FAIL: postgres table default % missing',privilege;
+      RAISE EXCEPTION 'ROLLBACK FAIL: postgres table default % missing',v_privilege;
     END IF;
   END LOOP;
 
@@ -177,7 +177,7 @@ BEGIN
         AND d.defaclobjtype='r'
         AND a.grantee='authenticated'::regrole AND a.privilege_type=v_privilege
     ) THEN
-      RAISE EXCEPTION 'ROLLBACK FAIL: supabase_admin table default % missing',privilege;
+      RAISE EXCEPTION 'ROLLBACK FAIL: supabase_admin table default % missing',v_privilege;
     END IF;
   END LOOP;
 END $$;
