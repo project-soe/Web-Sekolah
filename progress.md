@@ -3222,3 +3222,6 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 
 - Memperketat assertion sequence: anon harus kehilangan SELECT/UPDATE/USAGE pada kelima sequence; authenticated tidak boleh mengakses tiga sequence server-managed, hanya USAGE pada dua identity sequence yang diperlukan; SELECT/UPDATE tidak boleh tersisa; seluruh privilege service_role harus tetap ada.
 - CI A/B/C berjalan ulang pada commit terbaru setelah assertion diperluas. Tunggu hasil final sebelum status tahap C dinyatakan lulus.
+
+- CI run #551 mengungkap fixture PostgreSQL belum membuat `public.activity_logs`, padahal tabel ini ada di production dan termasuk daftar 12 tabel MAINTAIN. Migration sengaja gagal tertutup saat objek wajib tidak ada; bukan mengubah migration untuk melewati objek hilang.
+- Menambahkan fixture minimal `activity_logs` dengan grant MAINTAIN ke authenticated agar CI mencakup objek yang benar-benar diaudit. Menunggu rerun CI untuk memastikan migration C dan seluruh assertion lulus.
