@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { Button } from "@/components/ui/button";
-import { assignAdminRole, removeAdminRole } from "@/features/auth/admin-user-actions";
+import { activateAdminUser, assignAdminRole, removeAdminRole } from "@/features/auth/admin-user-actions";
 import { requirePermission } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 
@@ -78,7 +78,7 @@ export default async function AdminUsersPage({
           <h2 className="font-semibold">Sebelum menambahkan akses</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
             <li>Akun harus dibuat terlebih dahulu di Supabase Authentication.</li>
-            <li>Email wajib sudah diverifikasi. Penambahan role akan mengaktifkan akun.</li>
+            <li>Email wajib sudah diverifikasi. Setelah role ditambahkan, aktivasi akun dilakukan terpisah agar akun nonaktif tidak aktif tanpa tindakan eksplisit.</li>
             <li>Role Siswa dan Guru tetap melalui alur Portal Siswa dan undangan Guru.</li>
             <li>Role Super Admin tidak dapat ditambah atau dicabut dari halaman ini.</li>
           </ul>
@@ -96,6 +96,7 @@ export default async function AdminUsersPage({
       {params.saved && (
         <p role="status" className="rounded-lg border border-success/30 bg-success/10 p-3 text-sm">
           {params.saved === "tambah" ? "Keanggotaan admin berhasil ditambahkan."
+            : params.saved === "aktifkan" ? "Akun admin berhasil diaktifkan."
             : "Keanggotaan admin berhasil dicabut."}
         </p>
       )}
@@ -120,6 +121,7 @@ export default async function AdminUsersPage({
                 {users.map((user) => {
                   const userRoles = membershipsByUser.get(user.id) ?? [];
                   const isStudent = userRoles.some((role) => role.slug === "siswa");
+                  const hasAdminRole = userRoles.some((role) => ADMIN_ROLE_SLUGS.includes(role.slug as (typeof ADMIN_ROLE_SLUGS)[number]));
                   const availableRoles = adminRoles.filter(
                     (role) => !userRoles.some((assigned) => assigned.id === role.id),
                   );
@@ -131,9 +133,17 @@ export default async function AdminUsersPage({
                         <p className="mt-1 text-xs text-muted-foreground">{user.email}</p>
                       </td>
                       <td className="px-5 py-4">
-                        <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium">
-                          {user.deleted_at ? "Dihapus" : user.is_active ? "Aktif" : "Belum aktif"}
-                        </span>
+                        <div className="flex flex-col items-start gap-2">
+                          <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium">
+                            {user.deleted_at ? "Dihapus" : user.is_active ? "Aktif" : "Belum aktif"}
+                          </span>
+                          {!user.deleted_at && hasAdminRole && !user.is_active && (
+                            <form action={activateAdminUser}>
+                              <input type="hidden" name="user_id" value={user.id} />
+                              <Button type="submit" size="sm" variant="outline">Aktifkan</Button>
+                            </form>
+                          )}
+                        </div>
                       </td>
                       <td className="px-5 py-4">
                         {userRoles.length ? (
