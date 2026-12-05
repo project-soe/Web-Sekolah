@@ -3401,3 +3401,12 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 
 - GitHub Actions push ke main setelah PR #69 (run #613) lulus seluruhnya: database-tests, lint, typecheck, unit, build. Source code, migrations A/B/C/D/E, dan regression runner sinkron.
 - Dari sisi Supabase dan CI, fitur `/admin/pengguna` siap untuk browser smoke test. Status deployment Cloudflare Workers belum bisa dibaca melalui koneksi yang tersedia; pemeriksa web eksternal tidak dapat membuka workers.dev, jadi browser test live belum dinyatakan lulus.
+
+
+### Rekonsiliasi migration history dan browser smoke test — 2026-12-06
+
+- User mengonfirmasi pengujian Chrome production pada halaman /admin/pengguna berhasil; tampilan dan alur yang diuji berjalan tanpa kendala. Browser smoke test fitur keanggotaan admin dinyatakan lulus berdasarkan konfirmasi user.
+- Audit ulang langsung menunjukkan jumlah migration GitHub dan Supabase sama-sama 53, tetapi lima file hardening/membership di GitHub memakai prefix versi 20261205160000–20261205180000, sedangkan remote migration history mencatat versi 20261205102933, 20261205102945, 20261205103015, 20261205103516, dan 20261205104422.
+- Isi SQL lima file tersebut dipertahankan identik; perubahan pada branch ini hanya menyelaraskan nama file dengan versi yang sudah tercatat di production agar supabase migration list tidak menganggap lima migration sebagai versi lokal baru yang belum diterapkan.
+- Branch fix/reconcile-production-migration-history dibuat dari main commit 744a094e9a2db9b381ecec251624a579e14e0858. Lima file diberi nama sesuai versi remote dan lima nama lama dihapus. Tidak ada SQL baru, DDL, data, ACL, Auth, Storage, deployment, atau perubahan Supabase production yang dilakukan.
+- Gerbang berikutnya: verifikasi diff rename-only, jalankan CI/database regression pada PR, lalu pastikan migration list lokal/remote cocok sebelum tenant foundation. Tenant implementation tetap additive dan harus diuji dua tenant pada database lokal/branch validation sebelum cutover production.
