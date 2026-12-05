@@ -24,7 +24,7 @@ $supabase_admin_default_acl$;
 RESET ROLE;
 DROP ROLE __acl_limited_creator;
 
-DO $
+DO $hardening_assertions$
 BEGIN
   IF has_function_privilege('anon','public.has_permission(text)','EXECUTE') THEN
     RAISE EXCEPTION 'FAIL: anon can execute has_permission(text)';
@@ -63,7 +63,7 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'FAIL: one or more public PPDB/invitation endpoints lost anon EXECUTE';
   END IF;
-END $$;
+END $hardening_assertions$;
 
 CREATE TABLE public.__acl_hardening_test_table (id bigint);
 CREATE SEQUENCE public.__acl_hardening_test_seq;
