@@ -1,7 +1,7 @@
 -- Superadmin-only, atomic management of administrative role memberships.
 -- Student and teacher roles remain managed by their dedicated onboarding flows.
 
-REVOKE INSERT, DELETE ON TABLE public.user_roles FROM authenticated;
+REVOKE INSERT, UPDATE, DELETE ON TABLE public.user_roles FROM authenticated;
 
 CREATE OR REPLACE FUNCTION public.admin_assign_user_role(
   p_user_id uuid,
