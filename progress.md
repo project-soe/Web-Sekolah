@@ -3319,3 +3319,9 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Test lokal diperbarui: probe objek yang dibuat sebagai `supabase_admin` harus tetap menunjukkan grant platform; test tambahan memastikan role creator biasa tidak dapat mengubah default privileges `supabase_admin`. Rollback script tidak lagi mencoba mengubah default `supabase_admin`.
 - Dokumen audit dan rencana hardening diperbarui dengan batasan role internal dan referensi Supabase KB. CI baru untuk corrective PR belum dijalankan.
 - PR #63 sudah merged ke `main`, tetapi hanya migration files yang masuk repo; tidak ada migration Supabase production yang dijalankan. PR #64 (keanggotaan admin) menunggu branch ini selesai agar testnya memakai migration A yang kompatibel.
+
+### Validasi tambahan hosted compatibility
+
+- Menambahkan test SQL yang membuat role creator biasa lalu memastikan percobaan mengubah default ACL `supabase_admin` ditolak (`insufficient_privilege`).
+- Probe objek baru yang dibuat sebagai `supabase_admin` kini harus mempertahankan grant platform (anon/authenticated), bukan dianggap ikut ter-hardening oleh migration A.
+- CI corrective PR #65 run #583 masih berjalan; belum ada penerapan production.
