@@ -33,6 +33,7 @@
 \i supabase/migrations/20261129140000_admissions_rate_limits.sql
 \i supabase/migrations/20261129150000_admissions_rate_limit_cleanup.sql
 \i supabase/migrations/20261129160000_admissions_applicant_document_upload.sql
+\i supabase/migrations/20261205170000_admin_user_membership_management.sql
 
 \echo '3. Seed deterministic reference rows'
 insert into public.users (id) values
@@ -2079,4 +2080,5 @@ end
 $applicant_upload_assertions$;
 reset role;
 
-\echo 'Database migration assertions passed.'
+\i tests/database/admin_user_membership.sql
+\echo 'Database migration and admin membership assertions passed.'
