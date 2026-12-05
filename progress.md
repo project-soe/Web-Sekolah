@@ -3209,3 +3209,13 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Job `check`: lint, typecheck, dan unit test **SUCCESS**; build masih berjalan saat checkpoint ini dicatat.
 - Ini membuktikan migration A/B dan assertion ACL bekerja pada fixture PostgreSQL 17 ephemeral yang sudah dilengkapi kompatibilitas Supabase yang dibutuhkan. Ini bukan pengujian full-fidelity restore production atau HTTP/PostgREST/Storage hosted.
 - Production tetap belum berubah; jangan merge PR atau terapkan migration ke production sebelum pemeriksaan job selesai, review SQL, regression browser/HTTP yang relevan, dan persetujuan eksplisit.
+
+
+## 2026-12-05 — Tahap C: hardening ACL objek lama (rancangan + CI)
+
+- Pemeriksaan katalog production read-only mengonfirmasi 12 tabel memiliki privilege PostgreSQL 17 `MAINTAIN` untuk `authenticated`: `academic_years`, `activity_logs`, `class_groups`, `permissions`, `role_permissions`, `roles`, `student_class_enrollments`, `student_class_history`, `student_status_history`, `students`, `user_roles`, dan `users`. Tidak ada operasi aplikasi normal yang memerlukan privilege administratif ini.
+- Audit relasi sequence mengonfirmasi lima sequence. Empat sequence terkait identity column; authenticated memiliki INSERT langsung hanya pada tabel `student_class_history` dan `student_status_history`, sehingga dua sequence itu tetap memerlukan USAGE untuk `nextval`. Dua tabel history lain memakai jalur server/trigger; PPDB memakai SECURITY DEFINER RPC. Tidak diperlukan SELECT/UPDATE sequence langsung untuk aplikasi.
+- Menambahkan migration `20261205160200_harden_legacy_relation_acl.sql`: mencabut MAINTAIN dari 12 tabel; mencabut seluruh akses sequence dari anon; mencabut seluruh akses sequence authenticated kecuali USAGE pada dua identity sequence yang diperlukan; mempertahankan seluruh grant service_role.
+- Memperluas assertion lokal agar memverifikasi privilege sequence secara minimal, dua USAGE yang diperlukan tetap ada, dan authenticated tidak memiliki MAINTAIN pada 12 tabel.
+- Memasukkan migration C ke `tests/database/run.sql` setelah A/B, sebelum skrip validasi.
+- Semua pemeriksaan Supabase production tetap SELECT-only. Migration C belum dijalankan pada production; menunggu hasil CI dan review. Tidak ada merge, deployment, atau perubahan database production.
