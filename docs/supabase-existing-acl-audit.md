@@ -100,18 +100,20 @@ ACL kolom merupakan lapisan tambahan dan harus ikut dipertimbangkan saat menyusu
 
 ## Default privileges
 
-Schema public memiliki default ACL eksplisit untuk dua creator role:
+Schema public memiliki default ACL untuk dua creator role, tetapi keduanya tidak dapat diperlakukan sama:
 
 - `postgres`
   - functions: EXECUTE anon, authenticated, service_role.
   - tables: anon/authenticated DML (termasuk MAINTAIN), service_role full.
   - sequences: anon/authenticated/service_role SELECT, UPDATE, USAGE.
+  - Default ACL milik role ini dapat diubah oleh role postgres itu sendiri.
 - `supabase_admin`
   - functions: EXECUTE anon, authenticated, service_role.
   - tables: anon/authenticated/service_role full table privileges.
   - sequences: anon/authenticated/service_role SELECT, UPDATE, USAGE.
+  - Default ACL ini dikelola platform. Production read-only check menunjukkan postgres bukan anggota supabase_admin (`pg_has_role(..., 'MEMBER') = false`). Supabase menjelaskan bahwa default privileges internal supabase_admin tidak dapat diubah oleh postgres: [Supabase KB — Can't change the default privileges of supabase_admin](https://supabase.com/kb/troubleshooting/cant-change-the-default-privileges-of-supabase_admin-in-the-public-schema-448af9).
 
-Default privileges ini hanya memengaruhi objek yang dibuat setelah perubahan. Tahap A perlu menutup grant otomatis bagi PUBLIC/anon/authenticated di schema public untuk kedua creator role dan mempertahankan service_role sesuai rancangan. Perintah migration harus diverifikasi pada database lokal restore karena default ACL PostgreSQL menggabungkan baseline global dengan pengaturan per-schema.
+Migration A hanya mengubah default privileges milik `postgres`. Default `supabase_admin` sengaja dibiarkan utuh; objek public yang dibuat oleh role internal tersebut tetap mengikuti grant platform. Migration aplikasi harus membuat objek public sebagai `postgres`, bukan `supabase_admin`.
 
 Default ACL lain ditemukan pada schema yang dikelola platform, termasuk auth, storage, realtime, extensions, graphql, dan graphql_public. Jangan menerapkan hardening public secara membabi buta ke schema-schema platform tersebut.
 

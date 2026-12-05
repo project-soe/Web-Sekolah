@@ -44,33 +44,22 @@ GRANT EXECUTE ON FUNCTION public.set_updated_at() TO PUBLIC, anon, authenticated
 -- Reverse migration A: restore the original schema-public defaults.
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
   GRANT EXECUTE ON FUNCTIONS TO anon, authenticated;
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
-  GRANT EXECUTE ON FUNCTIONS TO anon, authenticated;
 
 -- postgres originally granted CRUD + PostgreSQL 17 MAINTAIN, not
--- TRUNCATE/REFERENCES/TRIGGER. supabase_admin had ALL table privileges.
+-- TRUNCATE/REFERENCES/TRIGGER. supabase_admin defaults are platform-managed
+-- and were never modified by migration A, so rollback leaves them untouched.
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
   GRANT SELECT, INSERT, UPDATE, DELETE, MAINTAIN ON TABLES TO anon, authenticated;
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
-  GRANT ALL PRIVILEGES ON TABLES TO anon, authenticated;
 
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
-  GRANT ALL PRIVILEGES ON SEQUENCES TO anon, authenticated;
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
   GRANT ALL PRIVILEGES ON SEQUENCES TO anon, authenticated;
 
 -- Remove the schema-specific PUBLIC grants introduced to compensate for the
 -- global PUBLIC EXECUTE revoke, then restore PostgreSQL's global default.
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA extensions
   REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA extensions
-  REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA graphql_public
-  REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres
-  GRANT EXECUTE ON FUNCTIONS TO PUBLIC;
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin
   GRANT EXECUTE ON FUNCTIONS TO PUBLIC;
 
 COMMIT;

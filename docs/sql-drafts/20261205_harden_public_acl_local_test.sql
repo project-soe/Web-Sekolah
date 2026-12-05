@@ -4,7 +4,27 @@
 
 BEGIN;
 
-DO $$
+-- Hosted Supabase does not allow an ordinary creator role to change
+-- supabase_admin's platform-managed default ACLs.
+CREATE ROLE __acl_limited_creator NOLOGIN;
+SET LOCAL ROLE __acl_limited_creator;
+DO $supabase_admin_default_acl$
+DECLARE v_denied boolean := false;
+BEGIN
+  BEGIN
+    EXECUTE 'ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC';
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_denied := true;
+  END;
+  IF NOT v_denied THEN
+    RAISE EXCEPTION 'FAIL: ordinary creator role unexpectedly changed supabase_admin defaults';
+  END IF;
+END;
+$supabase_admin_default_acl$;
+RESET ROLE;
+DROP ROLE __acl_limited_creator;
+
+DO $hardening_assertions$
 BEGIN
   IF has_function_privilege('anon','public.has_permission(text)','EXECUTE') THEN
     RAISE EXCEPTION 'FAIL: anon can execute has_permission(text)';
@@ -43,7 +63,7 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'FAIL: one or more public PPDB/invitation endpoints lost anon EXECUTE';
   END IF;
-END $$;
+END $hardening_assertions$;
 
 CREATE TABLE public.__acl_hardening_test_table (id bigint);
 CREATE SEQUENCE public.__acl_hardening_test_seq;
@@ -149,27 +169,10 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'FAIL: extensions PUBLIC EXECUTE default was not preserved for postgres';
   END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_default_acl d
-    JOIN pg_namespace n ON n.oid=d.defaclnamespace
-    CROSS JOIN LATERAL aclexplode(d.defaclacl) a
-    WHERE d.defaclrole='supabase_admin'::regrole AND n.nspname='extensions'
-      AND d.defaclobjtype='f' AND a.grantee=0 AND a.privilege_type='EXECUTE'
-  ) THEN
-    RAISE EXCEPTION 'FAIL: extensions PUBLIC EXECUTE default was not preserved for supabase_admin';
-  END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_default_acl d
-    JOIN pg_namespace n ON n.oid=d.defaclnamespace
-    CROSS JOIN LATERAL aclexplode(d.defaclacl) a
-    WHERE d.defaclrole='supabase_admin'::regrole AND n.nspname='graphql_public'
-      AND d.defaclobjtype='f' AND a.grantee=0 AND a.privilege_type='EXECUTE'
-  ) THEN
-    RAISE EXCEPTION 'FAIL: graphql_public PUBLIC EXECUTE default was not preserved';
-  END IF;
 END $$;
 
--- supabase_admin must be able to create in public in this local compatibility setup.
+-- Supabase-managed supabase_admin defaults remain broad and cannot be changed by postgres.
+-- This fixture asserts that those platform defaults are left untouched.
 SET LOCAL ROLE supabase_admin;
 CREATE TABLE public.__acl_hardening_test_admin_table (id bigint);
 CREATE SEQUENCE public.__acl_hardening_test_admin_seq;
@@ -179,17 +182,17 @@ RESET ROLE;
 
 DO $$
 BEGIN
-  IF has_table_privilege('anon','public.__acl_hardening_test_admin_table','SELECT')
-     OR has_table_privilege('authenticated','public.__acl_hardening_test_admin_table','INSERT') THEN
-    RAISE EXCEPTION 'FAIL: supabase_admin-created test table exposed to API roles';
+  IF NOT has_table_privilege('anon','public.__acl_hardening_test_admin_table','SELECT')
+     OR NOT has_table_privilege('authenticated','public.__acl_hardening_test_admin_table','INSERT') THEN
+    RAISE EXCEPTION 'FAIL: supabase_admin-managed table defaults were unexpectedly changed';
   END IF;
-  IF has_sequence_privilege('anon','public.__acl_hardening_test_admin_seq','USAGE')
-     OR has_sequence_privilege('authenticated','public.__acl_hardening_test_admin_seq','UPDATE') THEN
-    RAISE EXCEPTION 'FAIL: supabase_admin-created test sequence exposed to API roles';
+  IF NOT has_sequence_privilege('anon','public.__acl_hardening_test_admin_seq','USAGE')
+     OR NOT has_sequence_privilege('authenticated','public.__acl_hardening_test_admin_seq','UPDATE') THEN
+    RAISE EXCEPTION 'FAIL: supabase_admin-managed sequence defaults were unexpectedly changed';
   END IF;
-  IF has_function_privilege('anon','public.__acl_hardening_test_admin_fn()','EXECUTE')
-     OR has_function_privilege('authenticated','public.__acl_hardening_test_admin_fn()','EXECUTE') THEN
-    RAISE EXCEPTION 'FAIL: supabase_admin-created test function exposed by default';
+  IF NOT has_function_privilege('anon','public.__acl_hardening_test_admin_fn()','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.__acl_hardening_test_admin_fn()','EXECUTE') THEN
+    RAISE EXCEPTION 'FAIL: supabase_admin-managed function defaults were unexpectedly changed';
   END IF;
 END $$;
 
