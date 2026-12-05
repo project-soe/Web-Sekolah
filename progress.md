@@ -3157,3 +3157,11 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Batas akses yang sudah diverifikasi: hanya `super_admin` yang memiliki `users:assign_roles`; policy RLS `user_roles` sudah mensyaratkan permission itu dan `role_assignable()` mencegah role `super_admin` diberikan oleh non-superadmin.
 - Implementasi akan menggunakan RPC SECURITY DEFINER yang memeriksa actor, email Auth terkonfirmasi, role yang diizinkan, dan mencegah pencabutan superadmin terakhir; direct INSERT/DELETE membership akan ditutup agar seluruh perubahan melewati guard atomik.
 - Akun siswa/guru tetap dikelola melalui alur undangan/portal yang ada, bukan penetapan role manual dari halaman admin. Tidak ada akun atau membership production yang diubah selama pengerjaan.
+
+### Implementasi awal manajemen keanggotaan admin
+
+- Menambahkan migration `20261205170000_admin_user_membership_management.sql`: RPC SECURITY DEFINER dengan `search_path` kosong untuk memberi/mencabut role admin, pemeriksaan `users:assign_roles`, email Auth terverifikasi, akun tidak dihapus, larangan mengubah akun siswa menjadi admin, dan role yang dibatasi ke `admin_sekolah`, `editor`, `operator_ppdb`.
+- Direct INSERT/DELETE `authenticated` pada `user_roles` dicabut; alur siswa/guru tetap melalui RPC onboarding SECURITY DEFINER yang sudah ada. Akun diaktifkan setelah role admin diberikan; akun dinonaktifkan jika role terakhir dicabut.
+- Menambahkan halaman `/admin/pengguna`, server actions, dan navigasi khusus `users:assign_roles` (superadmin). Role Super Admin sengaja tidak dapat dikelola dari halaman ini.
+- Menambahkan regression test terisolasi untuk privilege RPC, direct DML denial, idempotensi assign, email belum terverifikasi, akun siswa, role non-admin, otorisasi non-superadmin, penghapusan role, dan status aktif/nonaktif.
+- CI belum dijalankan untuk branch ini; PR akan dibuka setelah pemeriksaan statis dan semua file sinkron. Tidak ada perubahan akun, role, atau data Supabase production.
