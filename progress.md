@@ -3200,3 +3200,12 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Perubahan ada pada branch `security/supabase-privilege-hardening`; workflow CI akan berjalan setelah branch diajukan sebagai pull request. Hasil runtime belum boleh diklaim sampai job database-tests benar-benar hijau.
 - Pemeriksaan Supabase production tetap read-only: migration masih 48 versi hingga `20261130120000_school_legal_accreditation`; ACL live belum berubah. Tidak ada migration, ACL, data, Auth, Storage, konfigurasi, atau deployment production yang diterapkan.
 - Supabase tidak memiliki development branch saat diperiksa. Pembuatan branch Supabase dapat menimbulkan biaya, jadi tidak dilakukan diam-diam. Tahap berikutnya adalah menjalankan CI terisolasi, memperbaiki kegagalan, lalu regression/smoke test yang memang dapat dilakukan tanpa mengubah production.
+
+
+### Hasil CI PR #63 — pemeriksaan sementara
+
+- GitHub Actions run `47505145563` mulai berjalan pada PR #63.
+- Job `database-tests` **SUCCESS**: semua migration regression yang ada, migration hardening A/B, skrip validasi ACL transaksional, serta dua tes konkurensi selesai tanpa error.
+- Job `check`: lint, typecheck, dan unit test **SUCCESS**; build masih berjalan saat checkpoint ini dicatat.
+- Ini membuktikan migration A/B dan assertion ACL bekerja pada fixture PostgreSQL 17 ephemeral yang sudah dilengkapi kompatibilitas Supabase yang dibutuhkan. Ini bukan pengujian full-fidelity restore production atau HTTP/PostgREST/Storage hosted.
+- Production tetap belum berubah; jangan merge PR atau terapkan migration ke production sebelum pemeriksaan job selesai, review SQL, regression browser/HTTP yang relevan, dan persetujuan eksplisit.
