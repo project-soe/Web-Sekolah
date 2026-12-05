@@ -86,3 +86,18 @@ Tahap C menghasilkan migration granular per objek/kelompok fitur, bukan satu rev
 ## Batas tindakan
 
 Dokumen ini hanya rencana. Tidak ada perubahan production, migration baru, ACL, policy, data, Auth, Storage, konfigurasi, atau deployment yang dilakukan saat menyusunnya.
+
+
+## Hasil Tahap C — audit ACL objek lama (2026-12-05)
+
+Audit katalog read-only telah selesai dan dicatat pada [docs/supabase-existing-acl-audit.md](supabase-existing-acl-audit.md).
+
+Temuan tambahan yang harus masuk ke desain migration granular:
+- Lima sequence public memberi anon dan authenticated SELECT/UPDATE/USAGE.
+- Dua routine public (`rls_auto_enable()` dan `set_updated_at()`) memiliki EXECUTE untuk PUBLIC; keduanya adalah fungsi event-trigger/trigger, bukan RPC aplikasi.
+- Sepuluh routine memiliki EXECUTE anon: lima endpoint PPDB/undangan yang disengaja, dua helper Storage yang dipakai policy, `has_permission(text)` yang drift, serta dua fungsi trigger/event.
+- 12 tabel memberi authenticated privilege MAINTAIN (PostgreSQL 17); evaluasi dan uji sebelum revoke.
+- Ada column-level ACL eksplisit pada admission_applications, admissions_settings, student_class_enrollments, students, dan users; ACL ini harus diperiksa saat perubahan table-level.
+- Schema dan default ACL Supabase-managed (auth/storage/realtime/extensions/graphql) tidak menjadi target revoke migration aplikasi.
+
+Inventaris aplikasi public: 39 tabel, 5 sequence, 55 routine; semua tabel RLS enabled. Rencana A/B tetap dipisah: default ACL objek baru (A), lalu drift routine yang sudah ada (B). Hardening ACL lama yang granular harus didasarkan pada mapping pemakaian dan tidak boleh berupa REVOKE massal.
