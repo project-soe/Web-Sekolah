@@ -3135,3 +3135,16 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Memperbesar dan memperjelas tombol pilih file di formulir pendaftar, halaman pelacakan, serta dashboard admin.
 - CI #512 pada commit `951fb802` hijau (check/build dan database-tests). Migration baru hanya berada di branch PR; tidak ada perubahan Supabase production. Setelah merge, rekonsiliasi migration history, pastikan backup, dan minta persetujuan eksplisit sebelum deploy.
 - Browser QA alur unggah awal, unggah susulan, signed URL petugas, dan tampilan mobile menunggu preview deployment.
+
+
+## 2026-12-05 — Audit lengkap ACL objek lama Supabase
+
+- Menyelesaikan pemeriksaan katalog PostgreSQL production secara read-only untuk ACL relation, sequence, routine/function, column-level ACL, schema privileges, default privileges, serta role membership yang relevan.
+- Inventaris public: 39 tabel (semua RLS enabled), 5 sequence, 55 routine. Anon memiliki SELECT pada 13 tabel konten publik; tidak ada grant table-level DML anon pada schema public.
+- Menemukan anon dan authenticated mendapat SELECT/UPDATE/USAGE pada kelima sequence public; ini menjadi prioritas audit granular.
+- Menemukan 10 routine dapat dieksekusi anon: lima endpoint PPDB/undangan yang memang publik, dua helper Storage yang dipakai policy, drift `has_permission(text)`, serta `rls_auto_enable()` dan `set_updated_at()` yang merupakan fungsi event/trigger.
+- Dua routine memiliki EXECUTE untuk PUBLIC: `rls_auto_enable()` dan `set_updated_at()`. Sebanyak 12 tabel juga memiliki privilege MAINTAIN untuk authenticated; perlu evaluasi khusus PostgreSQL 17.
+- Mencatat column-level ACL pada admission_applications, admissions_settings, student_class_enrollments, students, dan users; perubahan ACL table-level harus mempertahankan desain kolom ini.
+- Schema/default ACL bawaan Supabase (auth, storage, realtime, extensions, GraphQL) diinventarisasi tetapi tidak akan diubah lewat hardening aplikasi secara massal.
+- Dokumen audit: [docs/supabase-existing-acl-audit.md](docs/supabase-existing-acl-audit.md). Rencana privilege diperbarui dengan temuan terbaru.
+- Tidak ada GRANT/REVOKE, DDL, perubahan data, Auth, Storage, konfigurasi, atau deployment production. Tahap berikutnya: siapkan migration A dan B, lalu uji pada database restore lokal dan regression test sebelum meminta persetujuan production.
