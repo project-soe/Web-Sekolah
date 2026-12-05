@@ -127,7 +127,7 @@ Karena migration A mencabut global default EXECUTE PUBLIC untuk menutup default 
 
 ## Tahap C — ACL objek lama (migration disiapkan dan CI lulus)
 
-Migration `20261205160200_harden_legacy_relation_acl.sql` melengkapi A/B:
+Migration `20261205103015_harden_legacy_relation_acl.sql` melengkapi A/B:
 - Cabut PostgreSQL 17 `MAINTAIN` dari 12 tabel public yang terkonfirmasi pada audit.
 - Cabut SELECT/UPDATE/USAGE sequence untuk anon dari lima sequence.
 - Cabut semua privilege sequence authenticated pada tiga sequence server-managed; untuk dua sequence identity yang mendukung INSERT authenticated, pertahankan USAGE saja.
