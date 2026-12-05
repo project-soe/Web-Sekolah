@@ -3327,3 +3327,5 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Perlu menunggu rerun CI setelah commit perbaikan; tidak ada data production yang diubah.
 
 - Rerun CI #585 mengungkap bahwa subquery test membaca `public.roles` saat sudah `SET ROLE authenticated`, padahal fixture tidak memberi SELECT langsung pada tabel itu. Test kini mengambil UUID role sebelum pergantian role dan menyimpannya di session settings; RPC tetap menguji pemeriksaan katalog di dalam SECURITY DEFINER. Menunggu rerun berikutnya.
+
+- Audit read-only `user_roles` menunjukkan authenticated memiliki SELECT/INSERT/UPDATE/DELETE, tetapi hanya policy SELECT/INSERT/DELETE (tanpa UPDATE). Migration membership diperkuat untuk mencabut INSERT, UPDATE, dan DELETE sekaligus; fixture/test sekarang memverifikasi ketiganya tidak tersedia langsung. SELECT tetap dipertahankan sesuai RLS.
