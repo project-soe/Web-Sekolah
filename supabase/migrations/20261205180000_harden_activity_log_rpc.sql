@@ -38,6 +38,8 @@ BEGIN
     v_required_permissions := CASE
       WHEN p_module = 'student_portal'
         THEN ARRAY['students:update']
+      WHEN p_module = 'settings'
+        THEN ARRAY['school:update']
       WHEN p_module = 'teacher_accounts'
         THEN ARRAY['teacher_accounts:manage']
       WHEN p_module = 'users' AND p_action IN ('create', 'delete')
