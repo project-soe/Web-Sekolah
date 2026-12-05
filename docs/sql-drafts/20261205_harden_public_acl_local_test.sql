@@ -99,7 +99,7 @@ BEGIN
   END IF;
   IF NOT has_sequence_privilege('authenticated','public.student_class_history_id_seq','USAGE')
      OR NOT has_sequence_privilege('authenticated','public.student_status_history_id_seq','USAGE')
-     OR has_sequence_privilege('authenticated','public.student_class_history_id_seq','SELECT') = false
+     OR has_sequence_privilege('authenticated','public.student_class_history_id_seq','SELECT')
      OR has_sequence_privilege('authenticated','public.student_class_history_id_seq','UPDATE')
      OR has_sequence_privilege('authenticated','public.student_status_history_id_seq','SELECT')
      OR has_sequence_privilege('authenticated','public.student_status_history_id_seq','UPDATE') THEN
