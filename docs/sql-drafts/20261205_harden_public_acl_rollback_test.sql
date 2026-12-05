@@ -41,11 +41,31 @@ BEGIN
 
   -- Routine ACLs restored to the audited state.
   IF NOT has_function_privilege('anon','public.has_permission(text)','EXECUTE')
-     OR has_function_privilege('public','public.has_permission(text)','EXECUTE')
      OR NOT has_function_privilege('anon','public.rls_auto_enable()','EXECUTE')
      OR NOT has_function_privilege('authenticated','public.rls_auto_enable()','EXECUTE')
      OR NOT has_function_privilege('anon','public.set_updated_at()','EXECUTE')
-     OR NOT has_function_privilege('authenticated','public.set_updated_at()','EXECUTE') THEN
+     OR NOT has_function_privilege('authenticated','public.set_updated_at()','EXECUTE')
+     OR EXISTS (
+       SELECT 1 FROM pg_proc p
+       JOIN pg_namespace n ON n.oid=p.pronamespace
+       CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+       WHERE n.nspname='public' AND p.proname='has_permission'
+         AND a.grantee=0 AND a.privilege_type='EXECUTE'
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM pg_proc p
+       JOIN pg_namespace n ON n.oid=p.pronamespace
+       CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+       WHERE n.nspname='public' AND p.proname='rls_auto_enable'
+         AND a.grantee=0 AND a.privilege_type='EXECUTE'
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM pg_proc p
+       JOIN pg_namespace n ON n.oid=p.pronamespace
+       CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+       WHERE n.nspname='public' AND p.proname='set_updated_at'
+         AND a.grantee=0 AND a.privilege_type='EXECUTE'
+     ) THEN
     RAISE EXCEPTION 'ROLLBACK FAIL: original routine EXECUTE privileges were not restored';
   END IF;
 
