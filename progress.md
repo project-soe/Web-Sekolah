@@ -3219,3 +3219,6 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Memperluas assertion lokal agar memverifikasi privilege sequence secara minimal, dua USAGE yang diperlukan tetap ada, dan authenticated tidak memiliki MAINTAIN pada 12 tabel.
 - Memasukkan migration C ke `tests/database/run.sql` setelah A/B, sebelum skrip validasi.
 - Semua pemeriksaan Supabase production tetap SELECT-only. Migration C belum dijalankan pada production; menunggu hasil CI dan review. Tidak ada merge, deployment, atau perubahan database production.
+
+- Memperketat assertion sequence: anon harus kehilangan SELECT/UPDATE/USAGE pada kelima sequence; authenticated tidak boleh mengakses tiga sequence server-managed, hanya USAGE pada dua identity sequence yang diperlukan; SELECT/UPDATE tidak boleh tersisa; seluruh privilege service_role harus tetap ada.
+- CI A/B/C berjalan ulang pada commit terbaru setelah assertion diperluas. Tunggu hasil final sebelum status tahap C dinyatakan lulus.
