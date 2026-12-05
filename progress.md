@@ -3333,3 +3333,10 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Migration A kini hanya mengubah default privileges milik `postgres`; default `supabase_admin` tidak disentuh karena role postgres hosted bukan member role internal tersebut. Local test juga membuktikan creator biasa tidak dapat mengubah default ACL `supabase_admin`.
 - Production migration A/B/C tetap belum diterapkan. Sebelum persist, akan dilakukan dry-run transaction A/B/C langsung di hosted Supabase dengan ROLLBACK, kemudian verifikasi ACL dan migration history.
 - PR #64 keanggotaan admin masih dalam pengujian; desain kini memisahkan assign role dari aktivasi akun agar akun nonaktif tidak otomatis diaktifkan.
+
+### PR keanggotaan admin direbase setelah koreksi ACL
+
+- PR #64 ditutup sebagai superseded karena branch-nya berbasis commit sebelum PR #65; test awalnya juga menemukan fixture role ID dan action log yang perlu diperbaiki.
+- PR #66 `feat(admin): add secure admin membership management` dibuat ulang dari `main` setelah PR #65 merged, sehingga test runner memakai migration A yang sudah kompatibel dengan hosted Supabase.
+- Desain final memisahkan assign role dari aktivasi akun. `users.is_active` default production adalah false; role assignment tidak mengaktifkan akun otomatis. Aktivasi eksplisit hanya untuk akun terverifikasi yang sudah punya role admin.
+- PR #66 menunggu CI lengkap; tidak ada perubahan akun/role/data production.
