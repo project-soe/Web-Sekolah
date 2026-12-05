@@ -64,6 +64,36 @@ BEGIN
      OR has_function_privilege('authenticated','public.__acl_hardening_test_fn()','EXECUTE') THEN
     RAISE EXCEPTION 'FAIL: postgres-created test function exposed by default';
   END IF;
+  -- Legacy sequence ACLs: anon has no access; authenticated only has USAGE
+  -- for the two identity sequences backing tables with direct INSERT grants.
+  IF has_sequence_privilege('anon','public.admission_application_number_seq','USAGE')
+     OR has_sequence_privilege('authenticated','public.admission_application_number_seq','USAGE')
+     OR has_sequence_privilege('anon','public.student_class_history_id_seq','USAGE')
+     OR has_sequence_privilege('anon','public.student_status_history_id_seq','USAGE') THEN
+    RAISE EXCEPTION 'FAIL: public sequence is accessible to anon or PPDB API';
+  END IF;
+  IF NOT has_sequence_privilege('authenticated','public.student_class_history_id_seq','USAGE')
+     OR NOT has_sequence_privilege('authenticated','public.student_status_history_id_seq','USAGE') THEN
+    RAISE EXCEPTION 'FAIL: authenticated lost required identity sequence USAGE';
+  END IF;
+  IF has_sequence_privilege('authenticated','public.student_class_history_id_seq','SELECT')
+     OR has_sequence_privilege('authenticated','public.student_class_history_id_seq','UPDATE')
+     OR has_sequence_privilege('authenticated','public.student_status_history_id_seq','SELECT')
+     OR has_sequence_privilege('authenticated','public.student_status_history_id_seq','UPDATE') THEN
+    RAISE EXCEPTION 'FAIL: authenticated retained unnecessary sequence SELECT/UPDATE';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM (VALUES
+      ('academic_years'), ('activity_logs'), ('class_groups'), ('permissions'),
+      ('role_permissions'), ('roles'), ('student_class_enrollments'),
+      ('student_class_history'), ('student_status_history'), ('students'),
+      ('user_roles'), ('users')
+    ) expected(table_name)
+    WHERE has_table_privilege('authenticated', format('public.%I',expected.table_name), 'MAINTAIN')
+  ) THEN
+    RAISE EXCEPTION 'FAIL: authenticated retained MAINTAIN on a legacy public table';
+  END IF;
+
   IF EXISTS (
     SELECT 1 FROM pg_default_acl d
     CROSS JOIN LATERAL aclexplode(d.defaclacl) a
