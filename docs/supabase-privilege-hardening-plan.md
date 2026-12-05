@@ -123,7 +123,7 @@ Katalog production menunjukkan routine non-public yang dimiliki creator role:
 - `pgbouncer`: supabase_admin 1 routine (tidak EXECUTE PUBLIC).
 - `vault`: supabase_admin 5 routine (tidak EXECUTE PUBLIC).
 
-Karena migration A harus mencabut global default EXECUTE PUBLIC untuk menutup default RPC di public, migration juga secara eksplisit mengembalikan default EXECUTE PUBLIC pada schema `extensions` untuk creator `postgres` saja dan `graphql_public` untuk `supabase_admin`, mengikuti pola ACL yang ada. Tidak ada perubahan ACL pada function yang sudah ada. Default function di `pgbouncer` dan `vault` tetap tidak diberi PUBLIC. Ini perlu diverifikasi melalui test lokal.
+Karena migration A mencabut global default EXECUTE PUBLIC untuk menutup default RPC di public, migration mengembalikan default EXECUTE PUBLIC hanya pada schema `extensions` untuk creator `postgres`, mengikuti pola ACL yang ada. Default `extensions` dan `graphql_public` milik `supabase_admin` tidak disentuh. Tidak ada perubahan ACL pada function yang sudah ada. Default function di `pgbouncer` dan `vault` tetap tidak diberi PUBLIC. Ini diverifikasi melalui test lokal.
 
 ## Tahap C — ACL objek lama (migration disiapkan dan CI lulus)
 
