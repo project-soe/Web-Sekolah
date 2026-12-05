@@ -1,0 +1,201 @@
+\set ON_ERROR_STOP on
+\echo '19. Verify superadmin-only admin membership management'
+
+BEGIN;
+
+INSERT INTO public.roles (id, slug, name, is_system) VALUES
+  ('72000000-0000-4000-8000-000000000001', 'super_admin', 'Super Admin', true),
+  ('72000000-0000-4000-8000-000000000002', 'admin_sekolah', 'Admin Sekolah', true),
+  ('72000000-0000-4000-8000-000000000003', 'editor', 'Editor', true),
+  ('72000000-0000-4000-8000-000000000004', 'operator_ppdb', 'Operator PPDB', true),
+  ('72000000-0000-4000-8000-000000000005', 'siswa', 'Siswa', true)
+ON CONFLICT (slug) DO NOTHING;
+
+INSERT INTO auth.users (id, email, email_confirmed_at) VALUES
+  ('71000000-0000-4000-8000-000000000001', 'membership-admin@example.test', now()),
+  ('71000000-0000-4000-8000-000000000002', 'membership-target@example.test', now()),
+  ('71000000-0000-4000-8000-000000000003', 'membership-unconfirmed@example.test', null),
+  ('71000000-0000-4000-8000-000000000004', 'membership-student@example.test', now())
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.users (id, email, full_name, is_active, deleted_at) VALUES
+  ('71000000-0000-4000-8000-000000000001', 'membership-admin@example.test', 'Admin Penguji', true, null),
+  ('71000000-0000-4000-8000-000000000002', 'membership-target@example.test', 'Target Admin', false, null),
+  ('71000000-0000-4000-8000-000000000003', 'membership-unconfirmed@example.test', 'Email Belum Verifikasi', false, null),
+  ('71000000-0000-4000-8000-000000000004', 'membership-student@example.test', 'Akun Siswa', true, null)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.user_roles (user_id, role_id)
+VALUES (
+  '71000000-0000-4000-8000-000000000004',
+  '72000000-0000-4000-8000-000000000005'
+)
+ON CONFLICT DO NOTHING;
+
+DO $membership_grants$
+BEGIN
+  IF has_function_privilege('anon', 'public.admin_assign_user_role(uuid,uuid)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.admin_remove_user_role(uuid,uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Anonymous role can execute admin membership RPCs';
+  END IF;
+  IF NOT has_function_privilege('authenticated', 'public.admin_assign_user_role(uuid,uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.admin_remove_user_role(uuid,uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Authenticated role is missing admin membership RPC execution';
+  END IF;
+  IF has_table_privilege('authenticated', 'public.user_roles', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.user_roles', 'DELETE') THEN
+    RAISE EXCEPTION 'Authenticated retains direct membership DML privileges';
+  END IF;
+END;
+$membership_grants$;
+
+SELECT set_config('request.jwt.claim.sub', '71000000-0000-4000-8000-000000000001', false);
+SELECT set_config('test.permissions', 'users:assign_roles,users:update', false);
+SET ROLE authenticated;
+
+DO $membership_assign$
+DECLARE
+  v_failed boolean;
+BEGIN
+  PERFORM public.admin_assign_user_role(
+    '71000000-0000-4000-8000-000000000002',
+    '72000000-0000-4000-8000-000000000002'
+  );
+  -- Repeating the same assignment must be idempotent.
+  PERFORM public.admin_assign_user_role(
+    '71000000-0000-4000-8000-000000000002',
+    '72000000-0000-4000-8000-000000000002'
+  );
+
+  v_failed := false;
+  BEGIN
+    PERFORM public.admin_assign_user_role(
+      '71000000-0000-4000-8000-000000000003',
+      '72000000-0000-4000-8000-000000000002'
+    );
+  EXCEPTION WHEN SQLSTATE '42501' THEN
+    v_failed := true;
+  END;
+  IF NOT v_failed THEN
+    RAISE EXCEPTION 'Unconfirmed email was allowed to receive admin membership';
+  END IF;
+
+  v_failed := false;
+  BEGIN
+    PERFORM public.admin_assign_user_role(
+      '71000000-0000-4000-8000-000000000004',
+      '72000000-0000-4000-8000-000000000002'
+    );
+  EXCEPTION WHEN SQLSTATE '42501' THEN
+    v_failed := true;
+  END;
+  IF NOT v_failed THEN
+    RAISE EXCEPTION 'Student account was allowed to receive admin membership';
+  END IF;
+
+  v_failed := false;
+  BEGIN
+    PERFORM public.admin_assign_user_role(
+      '71000000-0000-4000-8000-000000000002',
+      '72000000-0000-4000-8000-000000000005'
+    );
+  EXCEPTION WHEN SQLSTATE '42501' THEN
+    v_failed := true;
+  END;
+  IF NOT v_failed THEN
+    RAISE EXCEPTION 'Student role was allowed through admin membership RPC';
+  END IF;
+END;
+$membership_assign$;
+
+RESET ROLE;
+
+DO $membership_assign_assertions$
+BEGIN
+  IF (SELECT count(*) FROM public.user_roles
+      WHERE user_id='71000000-0000-4000-8000-000000000002'
+        AND role_id='72000000-0000-4000-8000-000000000002') <> 1 THEN
+    RAISE EXCEPTION 'Admin membership was not inserted exactly once';
+  END IF;
+  IF NOT (SELECT is_active FROM public.users WHERE id='71000000-0000-4000-8000-000000000002') THEN
+    RAISE EXCEPTION 'Confirmed account was not activated after admin membership assignment';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.user_roles WHERE user_id='71000000-0000-4000-8000-000000000003') THEN
+    RAISE EXCEPTION 'Unconfirmed account unexpectedly received a role';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.user_roles WHERE user_id='71000000-0000-4000-8000-000000000004'
+    AND role_id='72000000-0000-4000-8000-000000000002') THEN
+    RAISE EXCEPTION 'Student account unexpectedly received admin role';
+  END IF;
+END;
+$membership_assign_assertions$;
+
+SELECT set_config('request.jwt.claim.sub', '71000000-0000-4000-8000-000000000001', false);
+SELECT set_config('test.permissions', 'users:assign_roles,users:update', false);
+SET ROLE authenticated;
+
+DO $membership_remove$
+DECLARE
+  v_failed boolean;
+BEGIN
+  PERFORM public.admin_assign_user_role(
+    '71000000-0000-4000-8000-000000000002',
+    '72000000-0000-4000-8000-000000000003'
+  );
+  PERFORM public.admin_remove_user_role(
+    '71000000-0000-4000-8000-000000000002',
+    '72000000-0000-4000-8000-000000000002'
+  );
+
+  v_failed := false;
+  BEGIN
+    PERFORM public.admin_assign_user_role(
+      '71000000-0000-4000-8000-000000000002',
+      '72000000-0000-4000-8000-000000000004'
+    );
+  EXCEPTION WHEN SQLSTATE '42501' THEN
+    v_failed := true;
+  END;
+  IF NOT v_failed THEN
+    RAISE EXCEPTION 'Non-superadmin permission gate was not enforced';
+  END IF;
+END;
+$membership_remove$;
+
+RESET ROLE;
+
+DO $membership_remove_assertions$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.user_roles
+    WHERE user_id='71000000-0000-4000-8000-000000000002'
+      AND role_id='72000000-0000-4000-8000-000000000002') THEN
+    RAISE EXCEPTION 'Requested admin role was not removed';
+  END IF;
+  IF NOT (SELECT is_active FROM public.users WHERE id='71000000-0000-4000-8000-000000000002') THEN
+    RAISE EXCEPTION 'Account with another remaining role was incorrectly deactivated';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.user_roles WHERE user_id='71000000-0000-4000-8000-000000000002'
+    AND role_id='72000000-0000-4000-8000-000000000003') THEN
+    RAISE EXCEPTION 'Unauthorized user unexpectedly received editor role';
+  END IF;
+END;
+$membership_remove_assertions$;
+
+SELECT set_config('request.jwt.claim.sub', '71000000-0000-4000-8000-000000000001', false);
+SELECT set_config('test.permissions', 'users:assign_roles,users:update', false);
+SET ROLE authenticated;
+SELECT public.admin_remove_user_role(
+  '71000000-0000-4000-8000-000000000002',
+  '72000000-0000-4000-8000-000000000003'
+);
+RESET ROLE;
+
+DO $membership_deactivation_assertions$
+BEGIN
+  IF (SELECT is_active FROM public.users WHERE id='71000000-0000-4000-8000-000000000002') THEN
+    RAISE EXCEPTION 'Account with no remaining roles was not deactivated';
+  END IF;
+END;
+$membership_deactivation_assertions$;
+
+ROLLBACK;
