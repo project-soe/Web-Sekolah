@@ -2117,3 +2117,6 @@ ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
 \i supabase/migrations/20261205160100_harden_public_routine_acl.sql
 \i supabase/migrations/20261205160200_harden_legacy_relation_acl.sql
 \i docs/sql-drafts/20261205_harden_public_acl_local_test.sql
+\echo '11. Apply admin membership management and run regression assertions'
+\i supabase/migrations/20261205170000_admin_user_membership_management.sql
+\i tests/database/admin_user_membership.sql
