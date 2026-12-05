@@ -112,3 +112,10 @@ Dua draft SQL disimpan pada branch `security/supabase-privilege-hardening`:
 Draft A membatasi default privilege untuk objek baru pada schema public bagi creator `postgres` dan `supabase_admin`, dengan tetap mempertahankan default grant `service_role`. Draft B memperbaiki drift `has_permission(text)` dan mencabut EXECUTE API yang tidak diperlukan dari `rls_auto_enable()` serta `set_updated_at()`. Lima endpoint PPDB/undangan dan dua helper Storage sengaja dipertahankan.
 
 File di atas masih berupa draft dokumentasi, bukan migration yang diterapkan. Nama migration resmi harus dibuat memakai `supabase migration new` di lingkungan CLI project; setelah itu isi draft disalin ke file timestamp yang dihasilkan. Sebelum dinyatakan siap, wajib diuji pada database restore lokal, termasuk effective default ACL untuk objek baru yang dibuat sebagai kedua creator role, event trigger, dan trigger `set_updated_at`.
+
+
+## Catatan penting migration A — cakupan default EXECUTE PUBLIC
+
+PostgreSQL memberi EXECUTE kepada PUBLIC secara global sebagai default untuk function. REVOKE pada default privileges tingkat schema tidak dapat membatalkan grant global tersebut. Karena itu migration A mencabut default EXECUTE PUBLIC secara global untuk creator role `postgres` dan `supabase_admin`, lalu mencabut grant khusus anon/authenticated pada schema public.
+
+Dampak ini hanya untuk function baru yang dibuat oleh kedua creator role setelah migration; function yang sudah ada tidak berubah. Namun cakupan creator-role-wide dapat memengaruhi function baru di schema lain apabila kelak dibuat oleh kedua role tersebut. Sebelum merge, audit dan uji harus memastikan migration Supabase/platform yang membuat function di schema non-public tidak bergantung pada default EXECUTE PUBLIC. Jangan menganggap migration A sepenuhnya terbatas ke schema public.
