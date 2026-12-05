@@ -3360,3 +3360,11 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - PR #66 manajemen keanggotaan admin masih dalam CI; migration membership belum diterapkan dan tidak ada membership/user production yang diubah.
 
 - PR #66 ditutup sebagai superseded karena main menerima update progress produksi setelah branch dibuat. PR #67 dibuat ulang dari `main` terbaru agar tidak divergen dan membawa file feature yang sama dengan CI branch pendahulu #66 run #600 yang lulus. PR #67 menunggu CI ulang.
+
+### Fitur keanggotaan admin — branch release
+
+- Branch `feat/admin-membership-release` dibuat langsung dari `main` terbaru setelah verifikasi migration ACL production.
+- Membawa halaman `/admin/pengguna`, server actions, RPC migration, fixture grant legacy, dan regression test yang sama dengan branch pendahulu; tujuan branch ini hanya menghindari divergensi `progress.md` saat main diperbarui.
+- Role admin yang dapat dikelola hanya `admin_sekolah`, `editor`, `operator_ppdb`; role siswa/guru/super_admin tetap di luar UI. Direct INSERT/UPDATE/DELETE authenticated pada user_roles dicabut.
+- Assign role dan aktivasi akun dipisahkan; aktivasi memerlukan email terverifikasi, role admin yang sudah ada, dan permission `users:update`.
+- CI branch pendahulu #66 run #600 lulus; branch release menjalankan ulang seluruh CI. Tidak ada akun/role production yang diubah.
