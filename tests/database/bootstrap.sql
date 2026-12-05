@@ -10,6 +10,12 @@ create schema auth;
 create schema extensions;
 create schema graphql_public;
 grant create on schema public to supabase_admin;
+-- Mirror production default sequence grants for the trusted backend role.
+-- Migration A/C must not remove service_role access.
+alter default privileges for role postgres in schema public
+  grant all on sequences to service_role;
+alter default privileges for role supabase_admin in schema public
+  grant all on sequences to service_role;
 create extension pg_trgm with schema extensions;
 create extension pgcrypto with schema extensions;
 
