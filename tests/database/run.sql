@@ -2081,6 +2081,10 @@ reset role;
 
 \echo 'Database migration assertions passed.'
 
+-- Match the audited hosted Supabase state: service_role has full access
+-- to all five public sequences. Hardening migrations must leave it untouched.
+GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO service_role;
+
 \echo '7. Apply public ACL hardening migrations A and B'
 \i supabase/migrations/20261205160000_harden_public_default_privileges.sql
 \i supabase/migrations/20261205160100_harden_public_routine_acl.sql
