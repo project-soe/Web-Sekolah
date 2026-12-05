@@ -130,3 +130,15 @@ Katalog production menunjukkan routine non-public yang dimiliki creator role:
 - `vault`: supabase_admin 5 routine (tidak EXECUTE PUBLIC).
 
 Karena migration A harus mencabut global default EXECUTE PUBLIC untuk menutup default RPC di public, migration juga secara eksplisit mengembalikan default EXECUTE PUBLIC pada schema `extensions` untuk kedua creator role dan `graphql_public` untuk `supabase_admin`, mengikuti pola ACL yang ada. Tidak ada perubahan ACL pada function yang sudah ada. Default function di `pgbouncer` dan `vault` tetap tidak diberi PUBLIC. Ini perlu diverifikasi melalui test lokal.
+
+## Tahap C — ACL objek lama (migration disiapkan dan CI lulus)
+
+Migration `20261205160200_harden_legacy_relation_acl.sql` melengkapi A/B:
+- Cabut PostgreSQL 17 `MAINTAIN` dari 12 tabel public yang terkonfirmasi pada audit.
+- Cabut SELECT/UPDATE/USAGE sequence untuk anon dari lima sequence.
+- Cabut semua privilege sequence authenticated pada tiga sequence server-managed; untuk dua sequence identity yang mendukung INSERT authenticated, pertahankan USAGE saja.
+- Tidak mengubah grant service_role.
+
+Assertion test mencakup privilege minimal untuk anon/authenticated, pelestarian grant service_role, dan tidak adanya MAINTAIN pada 12 tabel. PostgreSQL 17 ephemeral CI run #554 lulus untuk migration A/B/C, regression database, concurrency tests, lint, typecheck, unit tests, dan build.
+
+Batas validasi: CI bukan full restore production dan belum menguji request HTTP/PostgREST/Storage terhadap hosted Supabase. Jangan merge atau menerapkan migration ke production sebelum review akhir, backup/rollback plan, smoke test hosted, dan persetujuan eksplisit.
