@@ -119,3 +119,14 @@ File di atas masih berupa draft dokumentasi, bukan migration yang diterapkan. Na
 PostgreSQL memberi EXECUTE kepada PUBLIC secara global sebagai default untuk function. REVOKE pada default privileges tingkat schema tidak dapat membatalkan grant global tersebut. Karena itu migration A mencabut default EXECUTE PUBLIC secara global untuk creator role `postgres` dan `supabase_admin`, lalu mencabut grant khusus anon/authenticated pada schema public.
 
 Dampak ini hanya untuk function baru yang dibuat oleh kedua creator role setelah migration; function yang sudah ada tidak berubah. Namun cakupan creator-role-wide dapat memengaruhi function baru di schema lain apabila kelak dibuat oleh kedua role tersebut. Sebelum merge, audit dan uji harus memastikan migration Supabase/platform yang membuat function di schema non-public tidak bergantung pada default EXECUTE PUBLIC. Jangan menganggap migration A sepenuhnya terbatas ke schema public.
+
+
+### Validasi dampak default EXECUTE lintas schema
+
+Katalog production menunjukkan routine non-public yang dimiliki creator role:
+- `extensions`: postgres 49 routine (48 EXECUTE PUBLIC), supabase_admin 41 (41 EXECUTE PUBLIC).
+- `graphql_public`: supabase_admin 1 routine (EXECUTE PUBLIC).
+- `pgbouncer`: supabase_admin 1 routine (tidak EXECUTE PUBLIC).
+- `vault`: supabase_admin 5 routine (tidak EXECUTE PUBLIC).
+
+Karena migration A harus mencabut global default EXECUTE PUBLIC untuk menutup default RPC di public, migration juga secara eksplisit mengembalikan default EXECUTE PUBLIC pada schema `extensions` untuk kedua creator role dan `graphql_public` untuk `supabase_admin`, mengikuti pola ACL yang ada. Tidak ada perubahan ACL pada function yang sudah ada. Default function di `pgbouncer` dan `vault` tetap tidak diberi PUBLIC. Ini perlu diverifikasi melalui test lokal.
