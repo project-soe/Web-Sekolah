@@ -3150,3 +3150,13 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Tidak ada GRANT/REVOKE, DDL, perubahan data, Auth, Storage, konfigurasi, atau deployment production. Tahap berikutnya: siapkan migration A dan B, lalu uji pada database restore lokal dan regression test sebelum meminta persetujuan production.
 
 - Koreksi urutan dokumentasi: audit ACL objek lama adalah langkah 1/prasyarat sebelum migration A/B, bukan tahap sesudahnya.
+
+## 2026-12-05 — Persiapan migration privilege hardening A/B
+
+- Membuat branch review `security/supabase-privilege-hardening` dari progres audit ACL.
+- Menambahkan draft A untuk memperketat default privileges objek baru pada schema public bagi creator `postgres` dan `supabase_admin`; default `service_role` dipertahankan.
+- Menambahkan draft B untuk memperbaiki drift EXECUTE `has_permission(text)`, serta mencabut EXECUTE API yang tidak diperlukan dari fungsi event trigger `rls_auto_enable()` dan trigger `set_updated_at()`.
+- Lima endpoint PPDB/undangan dan dua helper Storage tetap dipertahankan; tidak ada revoke massal terhadap schema Storage/Realtime/Auth/Extensions.
+- Draft SQL berada di `docs/sql-drafts/`; belum menjadi migration resmi karena file migration harus dibuat melalui `supabase migration new` pada CLI project.
+- Belum ada SQL draft yang dijalankan pada database mana pun. Tidak ada perubahan production.
+- Tahap berikutnya: buat migration resmi via CLI, terapkan hanya pada database restore lokal, verifikasi effective default ACL dan trigger/event trigger, lalu regression test.
