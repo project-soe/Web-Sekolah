@@ -162,9 +162,9 @@ BEGIN
   IF NOT (SELECT is_active FROM public.users WHERE id='71000000-0000-4000-8000-000000000002') THEN
     RAISE EXCEPTION 'Account with another remaining role was incorrectly deactivated';
   END IF;
-  IF EXISTS (SELECT 1 FROM public.user_roles WHERE user_id='71000000-0000-4000-8000-000000000002'
+  IF NOT EXISTS (SELECT 1 FROM public.user_roles WHERE user_id='71000000-0000-4000-8000-000000000002'
     AND role_id='72000000-0000-4000-8000-000000000003') THEN
-    RAISE EXCEPTION 'Unauthorized user unexpectedly received editor role';
+    RAISE EXCEPTION 'Remaining editor role was removed unexpectedly';
   END IF;
 END;
 $membership_remove_assertions$;
