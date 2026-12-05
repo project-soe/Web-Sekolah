@@ -3368,3 +3368,12 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Role admin yang dapat dikelola hanya `admin_sekolah`, `editor`, `operator_ppdb`; role siswa/guru/super_admin tetap di luar UI. Direct INSERT/UPDATE/DELETE authenticated pada user_roles dicabut.
 - Assign role dan aktivasi akun dipisahkan; aktivasi memerlukan email terverifikasi, role admin yang sudah ada, dan permission `users:update`.
 - CI branch pendahulu #66 run #600 lulus; branch release menjalankan ulang seluruh CI. Tidak ada akun/role production yang diubah.
+
+### PR #68 merged — manajemen keanggotaan admin siap deployment
+
+- PR #68 `feat(admin): add secure admin membership management` merged ke `main` pada commit `84bdf456b652d71519b3570f9d5f5e70e0b9de97`; CI run #606 lulus seluruhnya (database-tests, lint, typecheck, unit, build).
+- Migration `admin_user_membership_management` berhasil diterapkan ke Supabase production (version `20261205103516`). Authenticated tetap dapat SELECT `user_roles`, tetapi INSERT/UPDATE/DELETE langsung dicabut. Ketiga RPC hanya dapat dieksekusi authenticated/service_role; anon ditolak.
+- Hosted integration smoke test menggunakan user Auth sementara dan actor Super Admin aktual dalam transaksi rollback: assign role tidak otomatis mengaktifkan akun; aktivasi eksplisit sukses; pencabutan role terakhir menonaktifkan akun. Verifikasi setelah rollback memastikan auth.users, public.users, dan user_roles tidak menyimpan data uji.
+- Semua fungsi production yang menulis ke `user_roles` sebelumnya diaudit: `approve_student_portal_registration`, `claim_student_portal_invitation`, `claim_teacher_account_invitation` semuanya SECURITY DEFINER dengan empty search_path, sehingga alur onboarding tetap dapat berjalan setelah direct DML dicabut.
+- PR #67 ditutup sebagai superseded; PR #68 adalah versi final yang merged.
+- Belum ada keanggotaan/akun admin production yang ditambahkan atau diubah. Halaman `/admin/pengguna` kini masuk main; menunggu konfirmasi deployment Cloudflare dan smoke test route sebelum menyatakan siap uji browser.
