@@ -147,18 +147,6 @@ BEGIN
     '72000000-0000-4000-8000-000000000002'
   );
 
-  v_failed := false;
-  BEGIN
-    PERFORM public.admin_assign_user_role(
-      '71000000-0000-4000-8000-000000000002',
-      '72000000-0000-4000-8000-000000000004'
-    );
-  EXCEPTION WHEN SQLSTATE '42501' THEN
-    v_failed := true;
-  END;
-  IF NOT v_failed THEN
-    RAISE EXCEPTION 'Non-superadmin permission gate was not enforced';
-  END IF;
 END;
 $membership_remove$;
 
@@ -180,6 +168,27 @@ BEGIN
   END IF;
 END;
 $membership_remove_assertions$;
+
+SELECT set_config('request.jwt.claim.sub', '71000000-0000-4000-8000-000000000002', false);
+SELECT set_config('test.permissions', '', false);
+SET ROLE authenticated;
+DO $membership_unauthorized$
+DECLARE v_failed boolean := false;
+BEGIN
+  BEGIN
+    PERFORM public.admin_assign_user_role(
+      '71000000-0000-4000-8000-000000000003',
+      '72000000-0000-4000-8000-000000000004'
+    );
+  EXCEPTION WHEN SQLSTATE '42501' THEN
+    v_failed := true;
+  END;
+  IF NOT v_failed THEN
+    RAISE EXCEPTION 'Non-superadmin account could assign an admin role';
+  END IF;
+END;
+$membership_unauthorized$;
+RESET ROLE;
 
 SELECT set_config('request.jwt.claim.sub', '71000000-0000-4000-8000-000000000001', false);
 SELECT set_config('test.permissions', 'users:assign_roles,users:update', false);
