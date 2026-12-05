@@ -48,6 +48,7 @@ BEGIN
     RAISE EXCEPTION 'Authenticated role is missing admin membership RPC execution';
   END IF;
   IF has_table_privilege('authenticated', 'public.user_roles', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.user_roles', 'UPDATE')
      OR has_table_privilege('authenticated', 'public.user_roles', 'DELETE') THEN
     RAISE EXCEPTION 'Authenticated retains direct membership DML privileges';
   END IF;
