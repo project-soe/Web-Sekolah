@@ -3377,3 +3377,6 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Semua fungsi production yang menulis ke `user_roles` sebelumnya diaudit: `approve_student_portal_registration`, `claim_student_portal_invitation`, `claim_teacher_account_invitation` semuanya SECURITY DEFINER dengan empty search_path, sehingga alur onboarding tetap dapat berjalan setelah direct DML dicabut.
 - PR #67 ditutup sebagai superseded; PR #68 adalah versi final yang merged.
 - Belum ada keanggotaan/akun admin production yang ditambahkan atau diubah. Halaman `/admin/pengguna` kini masuk main; menunggu konfirmasi deployment Cloudflare dan smoke test route sebelum menyatakan siap uji browser.
+
+- GitHub Actions push ke main run #607 selesai SUCCESS seluruhnya: lint, typecheck, unit, build, database-tests, serta concurrency regression. Source dan database migration membership sudah sinkron.
+- Status deployment Cloudflare Workers belum dapat diverifikasi dari koneksi GitHub/Supabase yang tersedia; URL workers.dev juga tidak dapat dibaca oleh pemeriksa web eksternal. Karena itu belum mengklaim browser smoke test lulus. Route dan RPC sudah siap; konfirmasi deployment live menjadi satu-satunya prasyarat sebelum uji Chrome.
