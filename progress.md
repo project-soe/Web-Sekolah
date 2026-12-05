@@ -3179,3 +3179,13 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Ditemukan default EXECUTE PUBLIC yang sedang dipakai pada schema extensions (kedua creator role) dan graphql_public (supabase_admin). Migration A direvisi untuk memulihkan default tersebut pada schema yang sesuai setelah global revoke.
 - Schema pgbouncer dan vault saat ini tidak memiliki EXECUTE PUBLIC untuk routine milik kedua creator role; tidak diberi default PUBLIC baru.
 - Skrip uji lokal diperluas untuk memastikan pola default lintas schema ini dipertahankan.
+
+
+## Status checkpoint sebelum uji lokal (2026-12-05)
+
+- Migration A dan B sudah memiliki nama timestamp resmi di `supabase/migrations/` pada branch review; belum di-merge dan belum dijalankan.
+- Migration A sudah direvisi berdasarkan inventaris schema: global PUBLIC EXECUTE dicabut untuk creator role postgres/supabase_admin, lalu default PUBLIC EXECUTE dipulihkan hanya untuk extensions (kedua creator) dan graphql_public (supabase_admin), mengikuti ACL routine yang sedang ada. Default table/sequence/function di public untuk anon/authenticated tetap dibatasi.
+- Migration B mempertahankan endpoint PPDB/undangan dan helper Storage; mencabut drift `has_permission(text)` dari anon serta EXECUTE API untuk dua fungsi trigger/event.
+- Skrip test lokal tersedia: `docs/sql-drafts/20261205_harden_public_acl_local_test.sql`; semua test dibungkus transaksi dan diakhiri ROLLBACK.
+- Belum ada akses dari sesi ini ke socket PostgreSQL lokal Android pada port 55432, sehingga pengujian runtime belum dapat diklaim selesai. Langkah berikutnya meminta hasil eksekusi pada database `restore_validation`; jika ada kegagalan, perbaiki dulu sebelum regression/browser test.
+- Pengujian browser, terutama penambahan keanggotaan admin, belum dimulai. Pengguna akan diberi tahu secara eksplisit setelah uji lokal dan persiapan regression test siap.
