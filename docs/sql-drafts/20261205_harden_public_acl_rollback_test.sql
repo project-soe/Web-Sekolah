@@ -15,9 +15,9 @@ RESET ROLE;
 
 DO $$
 DECLARE
-  creator text;
-  grantee text;
-  privilege text;
+  v_creator text;
+  v_grantee text;
+  v_privilege text;
 BEGIN
   -- Legacy table MAINTAIN restored.
   IF EXISTS (
@@ -100,39 +100,39 @@ BEGIN
     RAISE EXCEPTION 'ROLLBACK FAIL: global PUBLIC EXECUTE default behavior was not restored';
   END IF;
 
-  FOREACH creator IN ARRAY ARRAY['postgres','supabase_admin'] LOOP
-    FOREACH grantee IN ARRAY ARRAY['anon','authenticated'] LOOP
+  FOREACH v_creator IN ARRAY ARRAY['postgres','supabase_admin'] LOOP
+    FOREACH v_grantee IN ARRAY ARRAY['anon','authenticated'] LOOP
       IF NOT EXISTS (
         SELECT 1 FROM pg_default_acl d
         CROSS JOIN LATERAL aclexplode(d.defaclacl) a
-        WHERE d.defaclrole=creator::regrole
+        WHERE d.defaclrole=v_creator::regrole
           AND d.defaclnamespace='public'::regnamespace
           AND d.defaclobjtype='f'
-          AND a.grantee=grantee::regrole AND a.privilege_type='EXECUTE'
+          AND a.grantee=v_grantee::regrole AND a.privilege_type='EXECUTE'
       ) THEN
         RAISE EXCEPTION 'ROLLBACK FAIL: function default missing for creator %, grantee %',creator,grantee;
       END IF;
       IF NOT EXISTS (
         SELECT 1 FROM pg_default_acl d
         CROSS JOIN LATERAL aclexplode(d.defaclacl) a
-        WHERE d.defaclrole=creator::regrole
+        WHERE d.defaclrole=v_creator::regrole
           AND d.defaclnamespace='public'::regnamespace
           AND d.defaclobjtype='S'
-          AND a.grantee=grantee::regrole AND a.privilege_type='USAGE'
+          AND a.grantee=v_grantee::regrole AND a.privilege_type='USAGE'
       ) OR NOT EXISTS (
         SELECT 1 FROM pg_default_acl d
         CROSS JOIN LATERAL aclexplode(d.defaclacl) a
-        WHERE d.defaclrole=creator::regrole
+        WHERE d.defaclrole=v_creator::regrole
           AND d.defaclnamespace='public'::regnamespace
           AND d.defaclobjtype='S'
-          AND a.grantee=grantee::regrole AND a.privilege_type='SELECT'
+          AND a.grantee=v_grantee::regrole AND a.privilege_type='SELECT'
       ) OR NOT EXISTS (
         SELECT 1 FROM pg_default_acl d
         CROSS JOIN LATERAL aclexplode(d.defaclacl) a
-        WHERE d.defaclrole=creator::regrole
+        WHERE d.defaclrole=v_creator::regrole
           AND d.defaclnamespace='public'::regnamespace
           AND d.defaclobjtype='S'
-          AND a.grantee=grantee::regrole AND a.privilege_type='UPDATE'
+          AND a.grantee=v_grantee::regrole AND a.privilege_type='UPDATE'
       ) THEN
         RAISE EXCEPTION 'ROLLBACK FAIL: sequence defaults missing for creator %, grantee %',creator,grantee;
       END IF;
@@ -140,42 +140,42 @@ BEGIN
   END LOOP;
 
   -- postgres table defaults were CRUD + MAINTAIN only.
-  FOREACH privilege IN ARRAY ARRAY['SELECT','INSERT','UPDATE','DELETE','MAINTAIN'] LOOP
+  FOREACH v_privilege IN ARRAY ARRAY['SELECT','INSERT','UPDATE','DELETE','MAINTAIN'] LOOP
     IF NOT EXISTS (
       SELECT 1 FROM pg_default_acl d
       CROSS JOIN LATERAL aclexplode(d.defaclacl) a
       WHERE d.defaclrole='postgres'::regrole
         AND d.defaclnamespace='public'::regnamespace
         AND d.defaclobjtype='r'
-        AND a.grantee='anon'::regrole AND a.privilege_type=privilege
+        AND a.grantee='anon'::regrole AND a.privilege_type=v_privilege
     ) OR NOT EXISTS (
       SELECT 1 FROM pg_default_acl d
       CROSS JOIN LATERAL aclexplode(d.defaclacl) a
       WHERE d.defaclrole='postgres'::regrole
         AND d.defaclnamespace='public'::regnamespace
         AND d.defaclobjtype='r'
-        AND a.grantee='authenticated'::regrole AND a.privilege_type=privilege
+        AND a.grantee='authenticated'::regrole AND a.privilege_type=v_privilege
     ) THEN
       RAISE EXCEPTION 'ROLLBACK FAIL: postgres table default % missing',privilege;
     END IF;
   END LOOP;
 
   -- supabase_admin table defaults were ALL privileges.
-  FOREACH privilege IN ARRAY ARRAY['SELECT','INSERT','UPDATE','DELETE','MAINTAIN','TRUNCATE','REFERENCES','TRIGGER'] LOOP
+  FOREACH v_privilege IN ARRAY ARRAY['SELECT','INSERT','UPDATE','DELETE','MAINTAIN','TRUNCATE','REFERENCES','TRIGGER'] LOOP
     IF NOT EXISTS (
       SELECT 1 FROM pg_default_acl d
       CROSS JOIN LATERAL aclexplode(d.defaclacl) a
       WHERE d.defaclrole='supabase_admin'::regrole
         AND d.defaclnamespace='public'::regnamespace
         AND d.defaclobjtype='r'
-        AND a.grantee='anon'::regrole AND a.privilege_type=privilege
+        AND a.grantee='anon'::regrole AND a.privilege_type=v_privilege
     ) OR NOT EXISTS (
       SELECT 1 FROM pg_default_acl d
       CROSS JOIN LATERAL aclexplode(d.defaclacl) a
       WHERE d.defaclrole='supabase_admin'::regrole
         AND d.defaclnamespace='public'::regnamespace
         AND d.defaclobjtype='r'
-        AND a.grantee='authenticated'::regrole AND a.privilege_type=privilege
+        AND a.grantee='authenticated'::regrole AND a.privilege_type=v_privilege
     ) THEN
       RAISE EXCEPTION 'ROLLBACK FAIL: supabase_admin table default % missing',privilege;
     END IF;
