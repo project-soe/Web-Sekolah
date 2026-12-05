@@ -3329,3 +3329,10 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Rerun CI #585 mengungkap bahwa subquery test membaca `public.roles` saat sudah `SET ROLE authenticated`, padahal fixture tidak memberi SELECT langsung pada tabel itu. Test kini mengambil UUID role sebelum pergantian role dan menyimpannya di session settings; RPC tetap menguji pemeriksaan katalog di dalam SECURITY DEFINER. Menunggu rerun berikutnya.
 
 - Audit read-only `user_roles` menunjukkan authenticated memiliki SELECT/INSERT/UPDATE/DELETE, tetapi hanya policy SELECT/INSERT/DELETE (tanpa UPDATE). Migration membership diperkuat untuk mencabut INSERT, UPDATE, dan DELETE sekaligus; fixture/test sekarang memverifikasi ketiganya tidak tersedia langsung. SELECT tetap dipertahankan sesuai RLS.
+
+### Aktivasi akun dipisahkan dari penetapan role
+
+- Audit `public.users.is_active` production menunjukkan default `false`. Mengaktifkan akun otomatis saat assign role berisiko menghidupkan kembali akun yang sengaja dinonaktifkan.
+- Migration membership kini memisahkan tiga operasi: assign role (tidak mengubah `is_active`), aktivasi eksplisit (`admin_activate_user_account`, hanya untuk akun email-terverifikasi yang sudah memiliki role admin), dan remove role (menonaktifkan akun bila tidak tersisa role apa pun).
+- Halaman menampilkan tombol `Aktifkan` secara terpisah untuk akun yang sudah memiliki role admin tetapi masih nonaktif. Aktivasi memerlukan `users:update` (Super Admin). Test mencakup aktivasi eksplisit, email terverifikasi, akun tanpa role admin, dan penolakan non-superadmin.
+- Tidak ada akun production yang diaktifkan/dinonaktifkan atau role yang diubah.
