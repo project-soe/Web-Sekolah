@@ -3148,3 +3148,5 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Schema/default ACL bawaan Supabase (auth, storage, realtime, extensions, GraphQL) diinventarisasi tetapi tidak akan diubah lewat hardening aplikasi secara massal.
 - Dokumen audit: [docs/supabase-existing-acl-audit.md](docs/supabase-existing-acl-audit.md). Rencana privilege diperbarui dengan temuan terbaru.
 - Tidak ada GRANT/REVOKE, DDL, perubahan data, Auth, Storage, konfigurasi, atau deployment production. Tahap berikutnya: siapkan migration A dan B, lalu uji pada database restore lokal dan regression test sebelum meminta persetujuan production.
+
+- Koreksi urutan dokumentasi: audit ACL objek lama adalah langkah 1/prasyarat sebelum migration A/B, bukan tahap sesudahnya.
