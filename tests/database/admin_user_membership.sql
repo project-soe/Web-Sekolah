@@ -40,6 +40,7 @@ ON CONFLICT DO NOTHING;
 DO $membership_grants$
 BEGIN
   IF has_function_privilege('anon', 'public.admin_assign_user_role(uuid,uuid)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.admin_activate_user_account(uuid)', 'EXECUTE')
      OR has_function_privilege('anon', 'public.admin_remove_user_role(uuid,uuid)', 'EXECUTE') THEN
     RAISE EXCEPTION 'Anonymous role can execute admin membership RPCs';
   END IF;
