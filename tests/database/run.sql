@@ -2088,3 +2088,12 @@ reset role;
 
 \echo '8. Verify hardening ACLs, platform defaults, and trigger behavior'
 \i docs/sql-drafts/20261205_harden_public_acl_local_test.sql
+\echo '9. Verify manual rollback restores the audited pre-hardening ACL state'
+\i docs/sql-drafts/20261205_harden_public_acl_rollback.sql
+\i docs/sql-drafts/20261205_harden_public_acl_rollback_test.sql
+
+\echo '10. Reapply A/B/C and verify the final hardened state again'
+\i supabase/migrations/20261205160000_harden_public_default_privileges.sql
+\i supabase/migrations/20261205160100_harden_public_routine_acl.sql
+\i supabase/migrations/20261205160200_harden_legacy_relation_acl.sql
+\i docs/sql-drafts/20261205_harden_public_acl_local_test.sql
