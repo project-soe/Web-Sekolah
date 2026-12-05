@@ -3285,3 +3285,10 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - `check` lulus: frozen install, lint, typecheck, unit tests, dan build.
 - Rollback diuji terhadap default ACL fixture yang kini mencerminkan baseline production: default anon/authenticated grants pada public functions/tables/sequences serta default sequence grants service_role.
 - Hasil ini berlaku untuk PostgreSQL 17 CI terisolasi. Tidak membuktikan full restore production atau HTTP/PostgREST/Storage hosted. Production tetap tidak berubah dan PR #63 belum digabung.
+
+### Pemeriksaan lanjutan RBAC dan kesiapan browser QA
+
+- Pemeriksaan read-only role-permission menunjukkan tidak ada role biasa yang diberi `users:assign_roles`; fungsi `has_permission` memberi akses penuh hanya kepada super_admin. Ini sesuai model bahwa perubahan keanggotaan admin adalah operasi superadmin.
+- Navigasi `Pengguna` dan `Role dan Permission` sudah ada sebagai placeholder di `src/config/navigation.ts`, tetapi `/admin/pengguna` dan `/admin/role` belum masuk daftar route yang diimplementasikan dan belum ada page/action membership di `main`. `/admin/akses-siswa` bukan halaman manajemen admin; itu khusus verifikasi pendaftaran Portal Siswa.
+- Karena itu browser QA penambahan keanggotaan admin belum bisa dimulai. Jangan arahkan pengujian ke route yang belum ada. Implementasi UI/action membership harus menjadi PR terpisah dengan guard superadmin, audit log, dan tes RLS sebelum preview browser.
+- Audit awal pada sampel SECURITY DEFINER yang sensitif menunjukkan search_path dikunci kosong, pemeriksaan permission/identitas pada mutasi admin, dan filter auth.uid pada fungsi profil siswa/guru. Ini bukan pengganti review semua 38 routine authenticated; audit fungsi penuh tetap pekerjaan terpisah. Tidak ada ACL mass revoke.
