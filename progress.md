@@ -3265,3 +3265,8 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 
 - CI rollback check awal menunjukkan assertion katalog global default ACL terlalu mengasumsikan PostgreSQL selalu menyimpan grant baseline PUBLIC sebagai baris `pg_default_acl`. Pada PostgreSQL, baseline bawaan dapat direpresentasikan dengan tidak adanya baris. Rollback script tidak error; test diperbaiki untuk memverifikasi perilaku efektif dengan membuat probe function sebagai `postgres` dan `supabase_admin`, memeriksa PUBLIC EXECUTE, lalu ROLLBACK seluruh probe.
 - CI rerun menunggu; rollback belum dinyatakan lulus sampai probe dan seluruh forward reapply berhasil.
+
+
+- Memperbaiki dokumentasi rollback agar jelas: skrip rollback memang dijalankan hanya di PostgreSQL ephemeral CI untuk menguji reversibilitas, tidak pernah dijalankan pada Supabase hosted/production.
+- CI sebelumnya juga mengungkap asumsi katalog default PUBLIC EXECUTE. Assertion rollback kini membuat fungsi probe baru sebagai `postgres` dan `supabase_admin`, lalu memeriksa ACL efektif; ini menguji perilaku default PostgreSQL tanpa mengharuskan baris override `pg_default_acl` tetap ada.
+- CI terbaru setelah perbaikan fixture service_role dan probe rollback sedang berjalan. Tunggu run final untuk status A/B/C + rollback + re-apply.
