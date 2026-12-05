@@ -142,3 +142,7 @@ Migration `20261205160200_harden_legacy_relation_acl.sql` melengkapi A/B:
 Assertion test mencakup privilege minimal untuk anon/authenticated, pelestarian grant service_role, dan tidak adanya MAINTAIN pada 12 tabel. PostgreSQL 17 ephemeral CI run #554 lulus untuk migration A/B/C, regression database, concurrency tests, lint, typecheck, unit tests, dan build.
 
 Batas validasi: CI bukan full restore production dan belum menguji request HTTP/PostgREST/Storage terhadap hosted Supabase. Jangan merge atau menerapkan migration ke production sebelum review akhir, backup/rollback plan, smoke test hosted, dan persetujuan eksplisit.
+
+Rollback validation:
+- Manual rollback draft `docs/sql-drafts/20261205_harden_public_acl_rollback.sql` is exercised in CI against disposable PostgreSQL 17. CI checks restoration of the audited pre-hardening relation/routine/default ACL state, then reapplies A/B/C and reruns hardening assertions.
+- GitHub Actions run #574 passed both database-tests and application checks (lint, typecheck, unit tests, build). This validates the rollback SQL against the test fixture, not against hosted production.
