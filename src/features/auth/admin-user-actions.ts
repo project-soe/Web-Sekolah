@@ -32,7 +32,7 @@ export async function assignAdminRole(formData: FormData): Promise<void> {
   }
 
   await logActivity(supabase, {
-    action: "assign_role",
+    action: "create",
     module: "users",
     entityType: "user",
     entityId: ids.userId,
@@ -59,7 +59,7 @@ export async function removeAdminRole(formData: FormData): Promise<void> {
   }
 
   await logActivity(supabase, {
-    action: "remove_role",
+    action: "delete",
     module: "users",
     entityType: "user",
     entityId: ids.userId,
