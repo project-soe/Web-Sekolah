@@ -3310,3 +3310,12 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Komentar Cloudflare pada PR #63 mengonfirmasi preview deployment sukses untuk commit `6660d27d16cb286ffd510834705ecca5b2e2fc72`: `https://e67cbd49-web-sekolah.soegenglz7.workers.dev` (status Deployed).
 - Percobaan membuka URL melalui kanal web/browser yang tersedia di sesi ini ditolak/tidak dapat diakses, dan runtime container tidak memiliki DNS/internet. Karena itu status deployment terkonfirmasi dari Cloudflare bot, tetapi HTTP/browser smoke test belum dilakukan.
 - Route manajemen keanggotaan admin tetap belum ada di source `main`; browser QA tambah anggota belum siap. Jangan menganggap preview deployment sebagai bukti fitur membership tersedia.
+
+### PR #63 merged; pekerjaan keanggotaan admin dilanjutkan di branch terpisah
+
+- PR #63 `security(db): harden Supabase default and legacy public ACLs` telah di-squash-merge ke `main` pada commit `4a293e9ccb67732052ddcf68dd014977068b5325`. Merge ini hanya membawa migration, dokumentasi, fixture, dan tes; tidak menjalankan migration ke Supabase production.
+- GitHub Actions CI push ke main run #581 sedang berjalan setelah merge. Production Supabase belum berubah.
+- Branch `feat/admin-user-membership-after-acl` dibuat dari main terbaru agar migration membership berjalan setelah hardening A/B/C dan fixture CI tidak kehilangan perubahan PR #63.
+- Implementasi halaman `/admin/pengguna` dan RPC assign/remove admin role dipindahkan ke branch ini; test runner sekarang menjalankan migration membership setelah A/B/C dan rollback/re-apply ACL.
+- Akun hanya dapat diberi role admin setelah email Auth terkonfirmasi; role siswa ditolak; role Super Admin tetap di luar UI; akun dinonaktifkan bila role terakhir dicabut. Direct INSERT/DELETE user_roles untuk authenticated dicabut.
+- Belum ada perubahan akun/role/data production. CI untuk branch feature belum dijalankan sampai PR dibuat.
