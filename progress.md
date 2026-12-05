@@ -3257,3 +3257,8 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 
 - Menambahkan assertion khusus untuk `docs/sql-drafts/20261205_harden_public_acl_rollback.sql`: CI menerapkan rollback pada database ephemeral, memeriksa bahwa ACL pra-hardening yang diaudit kembali (MAINTAIN, sequence, routine EXECUTE, default privileges), lalu menerapkan ulang A/B/C dan menjalankan kembali seluruh assertion hardening.
 - Ini memverifikasi syntax dan arah rollback tanpa menyentuh Supabase production. Hasil CI untuk perubahan ini masih menunggu.
+
+
+- CI run #552 meluluskan lint, typecheck, unit test, dan build, tetapi database-tests menemukan assertion fixture yang keliru: service_role pada fixture belum diberi grant sequence, sementara audit production read-only mengonfirmasi service_role memang memiliki USAGE/SELECT/UPDATE pada kelima sequence.
+- Memperbaiki fixture runner dengan mereplikasi grant service_role yang teramati sebelum migration hardening dijalankan. Migration C tetap tidak mengubah grant service_role; assertion akan memastikan seluruh privilege itu tetap terjaga.
+- Tidak melemahkan migration atau mengubah grant production. Menunggu CI ulang untuk memastikan migration C, rollback draft + rollback assertions, dan re-apply A/B/C semuanya lulus.
