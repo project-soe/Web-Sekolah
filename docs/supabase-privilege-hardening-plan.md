@@ -50,7 +50,7 @@ Jangan mencabut default grant `service_role` dalam tahap ini. Setelah migration,
 Migration terpisah perlu:
 - `REVOKE ALL ON FUNCTION public.has_permission(text) FROM PUBLIC, anon;`
 - Pastikan `authenticated` dan `service_role` tetap memiliki EXECUTE sesuai migration fondasi.
-- `REVOKE ALL ON FUNCTION public.rls_auto_enable() FROM PUBLIC, anon, authenticated;` (fungsi event trigger tetap dijalankan oleh mekanisme event trigger; uji ownership/privilege sebelum dan sesudah).
+- `REVOKE ALL ON FUNCTION public.rls_auto_enable() FROM PUBLIC, anon, authenticated;` (fungsi event trigger tetap dijalankan oleh mekanisme event trigger; uji pemasangan dan eksekusi event trigger).\n- `REVOKE ALL ON FUNCTION public.set_updated_at() FROM PUBLIC, anon, authenticated;` (fungsi trigger generik; trigger existing harus tetap berjalan).
 - Jangan mengubah grant lima endpoint publik PPDB/undangan.
 - Jangan mencabut dua helper Storage dari `anon` sampai alternatif policy diuji; pilihan jangka menengah adalah memindah helper ke schema non-exposed yang dapat dipanggil policy, tetapi ini perlu pembuktian di Supabase Storage.
 
@@ -101,3 +101,14 @@ Temuan tambahan yang harus masuk ke desain migration granular:
 - Schema dan default ACL Supabase-managed (auth/storage/realtime/extensions/graphql) tidak menjadi target revoke migration aplikasi.
 
 Inventaris aplikasi public: 39 tabel, 5 sequence, 55 routine; semua tabel RLS enabled. Rencana A/B tetap dipisah: default ACL objek baru (A), lalu drift routine yang sudah ada (B). Hardening ACL lama yang granular harus didasarkan pada mapping pemakaian dan tidak boleh berupa REVOKE massal.
+
+
+## Draft migration A/B (langkah 2 — persiapan)
+
+Dua draft SQL disimpan pada branch `security/supabase-privilege-hardening`:
+- [Draft A — default privileges](sql-drafts/20261205_harden_public_default_privileges.sql)
+- [Draft B — routine ACL](sql-drafts/20261205_harden_public_routine_acl.sql)
+
+Draft A membatasi default privilege untuk objek baru pada schema public bagi creator `postgres` dan `supabase_admin`, dengan tetap mempertahankan default grant `service_role`. Draft B memperbaiki drift `has_permission(text)` dan mencabut EXECUTE API yang tidak diperlukan dari `rls_auto_enable()` serta `set_updated_at()`. Lima endpoint PPDB/undangan dan dua helper Storage sengaja dipertahankan.
+
+File di atas masih berupa draft dokumentasi, bukan migration yang diterapkan. Nama migration resmi harus dibuat memakai `supabase migration new` di lingkungan CLI project; setelah itu isi draft disalin ke file timestamp yang dihasilkan. Sebelum dinyatakan siap, wajib diuji pada database restore lokal, termasuk effective default ACL untuk objek baru yang dibuat sebagai kedua creator role, event trigger, dan trigger `set_updated_at`.
