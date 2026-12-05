@@ -56,7 +56,7 @@ Migration terpisah perlu:
 
 Tahap B harus mengecek overload/signature tepat, bukan hanya nama fungsi.
 
-### Tahap C — audit ACL objek yang sudah ada
+### Audit ACL objek lama (prasyarat sebelum A/B)
 
 Default privilege baru tidak memperbaiki grant berlebih yang sudah melekat pada tabel, sequence, atau fungsi lama. Sebelum perubahan massal:
 - inventarisasi seluruh ACL aktual untuk 39 tabel, 5 sequence, dan 55 fungsi;
@@ -88,7 +88,7 @@ Tahap C menghasilkan migration granular per objek/kelompok fitur, bukan satu rev
 Dokumen ini hanya rencana. Tidak ada perubahan production, migration baru, ACL, policy, data, Auth, Storage, konfigurasi, atau deployment yang dilakukan saat menyusunnya.
 
 
-## Hasil Tahap C — audit ACL objek lama (2026-12-05)
+## Hasil langkah 1 — audit ACL objek lama selesai (2026-12-05)
 
 Audit katalog read-only telah selesai dan dicatat pada [docs/supabase-existing-acl-audit.md](supabase-existing-acl-audit.md).
 
