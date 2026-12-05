@@ -74,6 +74,7 @@ BEGIN
 
   PERFORM set_config('test.permissions','school:update',true);
   PERFORM public.log_activity('upload','school','School logo uploaded','school','logo',NULL);
+  PERFORM public.log_activity('update','settings','School settings updated','settings',NULL,NULL);
 
   PERFORM set_config('test.permissions','users:assign_roles',true);
   PERFORM public.log_activity('create','users','Admin role assigned','user',NULL,NULL);
@@ -91,8 +92,8 @@ BEGIN
   SELECT count(*) INTO v_count
   FROM public.activity_logs
   WHERE user_id='73000000-0000-4000-8000-000000000001';
-  IF v_count <> 9 THEN
-    RAISE EXCEPTION 'Expected 9 authorized activity rows, found %',v_count;
+  IF v_count <> 10 THEN
+    RAISE EXCEPTION 'Expected 10 authorized activity rows, found %',v_count;
   END IF;
 
   SELECT changes INTO v_changes
