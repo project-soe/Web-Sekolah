@@ -64,6 +64,41 @@ BEGIN
      OR has_function_privilege('authenticated','public.__acl_hardening_test_fn()','EXECUTE') THEN
     RAISE EXCEPTION 'FAIL: postgres-created test function exposed by default';
   END IF;
+  IF EXISTS (
+    SELECT 1 FROM pg_default_acl d
+    CROSS JOIN LATERAL aclexplode(d.defaclacl) a
+    WHERE d.defaclrole='postgres'::regrole AND d.defaclnamespace=0
+      AND d.defaclobjtype='f' AND a.grantee=0 AND a.privilege_type='EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'FAIL: global PUBLIC EXECUTE default still exists for postgres';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_default_acl d
+    JOIN pg_namespace n ON n.oid=d.defaclnamespace
+    CROSS JOIN LATERAL aclexplode(d.defaclacl) a
+    WHERE d.defaclrole='postgres'::regrole AND n.nspname='extensions'
+      AND d.defaclobjtype='f' AND a.grantee=0 AND a.privilege_type='EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'FAIL: extensions PUBLIC EXECUTE default was not preserved for postgres';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_default_acl d
+    JOIN pg_namespace n ON n.oid=d.defaclnamespace
+    CROSS JOIN LATERAL aclexplode(d.defaclacl) a
+    WHERE d.defaclrole='supabase_admin'::regrole AND n.nspname='extensions'
+      AND d.defaclobjtype='f' AND a.grantee=0 AND a.privilege_type='EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'FAIL: extensions PUBLIC EXECUTE default was not preserved for supabase_admin';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_default_acl d
+    JOIN pg_namespace n ON n.oid=d.defaclnamespace
+    CROSS JOIN LATERAL aclexplode(d.defaclacl) a
+    WHERE d.defaclrole='supabase_admin'::regrole AND n.nspname='graphql_public'
+      AND d.defaclobjtype='f' AND a.grantee=0 AND a.privilege_type='EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'FAIL: graphql_public PUBLIC EXECUTE default was not preserved';
+  END IF;
 END $$;
 
 -- supabase_admin must be able to create in public in this local compatibility setup.
