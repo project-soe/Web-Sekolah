@@ -3388,3 +3388,5 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - `anon` dicabut dari EXECUTE; authenticated/service_role tetap dapat memanggil RPC, tetapi pemeriksaan permission dijalankan di dalam SECURITY DEFINER.
 - Test PostgreSQL menutup kasus: izin modul cocok, izin modul lain ditolak, auth hanya login/logout, mapping student portal/teacher accounts/admissions/users, dan sanitasi password/token pada `changes`.
 - Migration E belum diterapkan ke production; CI branch ini sedang dipersiapkan.
+
+- Pemetaan `settings:update` disesuaikan dengan permission RBAC production: tidak ada permission module `settings`, sehingga audit settings memakai `school:update`. Test kini memverifikasi event settings juga dapat dicatat oleh admin sekolah.
