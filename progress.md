@@ -3325,3 +3325,5 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Run #582 menemukan dua masalah: action log menggunakan literal yang tidak termasuk `ActivityAction`, dan fixture test mengasumsikan UUID role tetap padahal migration fixture sudah men-seed role dengan UUID berbeda.
 - Server action kini memakai action log `create`/`delete` yang didukung; test mengambil role ID berdasarkan slug agar deterministik terhadap seed fixture.
 - Perlu menunggu rerun CI setelah commit perbaikan; tidak ada data production yang diubah.
+
+- Rerun CI #585 mengungkap bahwa subquery test membaca `public.roles` saat sudah `SET ROLE authenticated`, padahal fixture tidak memberi SELECT langsung pada tabel itu. Test kini mengambil UUID role sebelum pergantian role dan menyimpannya di session settings; RPC tetap menguji pemeriksaan katalog di dalam SECURITY DEFINER. Menunggu rerun berikutnya.
