@@ -3334,6 +3334,31 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Production migration A/B/C tetap belum diterapkan. Sebelum persist, akan dilakukan dry-run transaction A/B/C langsung di hosted Supabase dengan ROLLBACK, kemudian verifikasi ACL dan migration history.
 - PR #64 keanggotaan admin masih dalam pengujian; desain kini memisahkan assign role dari aktivasi akun agar akun nonaktif tidak otomatis diaktifkan.
 
+### PR keanggotaan admin direbase setelah koreksi ACL
+
+- PR #64 ditutup sebagai superseded karena branch-nya berbasis commit sebelum PR #65; test awalnya juga menemukan fixture role ID dan action log yang perlu diperbaiki.
+- PR #66 `feat(admin): add secure admin membership management` dibuat ulang dari `main` setelah PR #65 merged, sehingga test runner memakai migration A yang sudah kompatibel dengan hosted Supabase.
+- Desain final memisahkan assign role dari aktivasi akun. `users.is_active` default production adalah false; role assignment tidak mengaktifkan akun otomatis. Aktivasi eksplisit hanya untuk akun terverifikasi yang sudah punya role admin.
+- PR #66 menunggu CI lengkap; tidak ada perubahan akun/role/data production.
+
+### Hosted Supabase dry-run A/B/C berhasil — siap penerapan
+
+- Setelah PR #65 merge, ketiga migration A/B/C dijalankan sekali dalam satu transaksi hosted Supabase lalu di-ROLLBACK. Seluruh perintah DDL/ACL berhasil pada role production dan seluruh assertion lulus.
+- Dry-run memverifikasi `has_permission` grant plan, fungsi trigger/event tidak lagi dapat dipanggil API, tujuh endpoint PPDB/Storage tetap callable anon, MAINTAIN hilang pada 12 tabel, lima sequence mempertahankan service_role grants dan hanya dua identity sequence memberi USAGE ke authenticated, serta default `supabase_admin` tidak berubah.
+- Dry-run kedua membuat function/table/sequence probe sebagai postgres dan memastikan default ACL pra-hardening kembali setelah ROLLBACK. Probe seluruhnya ikut rollback; migration history production tetap sampai `20261130120000`.
+- Tidak ada perubahan permanen dari dry-run. Dengan izin penuh yang diberikan user, penerapan A/B/C ke production akan dilakukan bertahap, disertai verifikasi sesudah tiap migration.
+
+### Migration A/B/C diterapkan ke Supabase production — 2026-12-05
+
+- Setelah PR #65 terkoreksi dan merge, hosted dry-run A/B/C dalam satu transaksi `BEGIN ... ROLLBACK` sukses. Default ACL probe function/table/sequence membuktikan rollback memulihkan baseline dan tidak meninggalkan objek.
+- Dengan izin penuh user, migration A `harden_public_default_privileges`, B `harden_public_routine_acl`, dan C `harden_legacy_relation_acl` berhasil diterapkan bertahap melalui Supabase migration runner.
+- Migration history production kini mencatat versi `20261205102933`, `20261205102945`, `20261205103015` untuk A/B/C.
+- Verifikasi sesudah penerapan: 0 dari 12 tabel target masih memberi MAINTAIN ke anon/authenticated; 0 dari 5 sequence memiliki grant API yang tidak diharapkan; dua identity sequence tetap memberi USAGE ke authenticated; kelima sequence mempertahankan USAGE/SELECT/UPDATE service_role.
+- `anon` tidak lagi dapat EXECUTE `has_permission(text)`; authenticated dan service_role tetap bisa. `anon` dan authenticated tidak lagi dapat EXECUTE `rls_auto_enable()`/`set_updated_at()`. Event trigger `ensure_rls` tetap aktif dan 20 trigger `set_updated_at` tetap terpasang.
+- Ketujuh endpoint PPDB/undangan dan helper Storage yang memang publik tetap dapat dipanggil anon. Dry-run probes telah rollback; tidak ada tabel/function/sequence probe tertinggal.
+- Security Advisor setelah hardening: 7 SECURITY DEFINER callable anon (endpoint PPDB/Storage yang dipertahankan), 37 callable authenticated untuk audit semantik lanjutan, serta leaked-password protection Auth masih nonaktif. Tidak ada konfigurasi Auth yang diubah.
+- PR #66 manajemen keanggotaan admin masih dalam CI; migration membership belum diterapkan dan tidak ada membership/user production yang diubah.
+
 ### Fitur keanggotaan admin — branch berbasis ACL terkoreksi
 
 - PR #65 telah merged; branch baru `feat/admin-user-membership-verified` dibuat dari `main` setelah koreksi hosted compatibility migration A, sehingga regression runner memakai versi A yang benar.
