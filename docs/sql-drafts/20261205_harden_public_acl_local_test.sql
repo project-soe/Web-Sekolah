@@ -4,7 +4,27 @@
 
 BEGIN;
 
-DO $$
+-- Hosted Supabase does not allow an ordinary creator role to change
+-- supabase_admin's platform-managed default ACLs.
+CREATE ROLE __acl_limited_creator NOLOGIN;
+SET LOCAL ROLE __acl_limited_creator;
+DO $supabase_admin_default_acl$
+DECLARE v_denied boolean := false;
+BEGIN
+  BEGIN
+    EXECUTE 'ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC';
+  EXCEPTION WHEN insufficient_privilege THEN
+    v_denied := true;
+  END;
+  IF NOT v_denied THEN
+    RAISE EXCEPTION 'FAIL: ordinary creator role unexpectedly changed supabase_admin defaults';
+  END IF;
+END;
+$supabase_admin_default_acl$;
+RESET ROLE;
+DROP ROLE __acl_limited_creator;
+
+DO $
 BEGIN
   IF has_function_privilege('anon','public.has_permission(text)','EXECUTE') THEN
     RAISE EXCEPTION 'FAIL: anon can execute has_permission(text)';
