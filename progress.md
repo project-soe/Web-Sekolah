@@ -3273,3 +3273,7 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 
 - Rollback behavioral test berikutnya menunjukkan fixture CI belum merepresentasikan default ACL pra-hardening pada schema public (anon/authenticated grants pada functions/tables/sequences). Production memiliki default tersebut; fixture sebelumnya hanya meniru grant sequence service_role.
 - Menambahkan setup default ACL pra-hardening tepat setelah regression test lama dan sebelum migration A/B/C. Dengan begitu CI dapat menguji siklus: ACL awal ter-audit → A/B/C → assertion hardening → rollback → assertion ACL awal → A/B/C ulang → assertion hardening ulang. Perubahan hanya pada PostgreSQL ephemeral.
+
+
+- CI run #569 berhasil melewati lint/typecheck/unit test; database rollback assertion menemukan konflik nama variabel PL/pgSQL `grantee` dengan kolom ACL. Assertion rollback diperbaiki dengan nama variabel lokal berawalan `v_` agar referensi katalog tidak ambigu.
+- Perbaikan ini hanya menyentuh skrip tes rollback CI; migration hardening dan production tidak berubah. Menunggu run berikutnya.
