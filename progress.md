@@ -3225,3 +3225,7 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 
 - CI run #551 mengungkap fixture PostgreSQL belum membuat `public.activity_logs`, padahal tabel ini ada di production dan termasuk daftar 12 tabel MAINTAIN. Migration sengaja gagal tertutup saat objek wajib tidak ada; bukan mengubah migration untuk melewati objek hilang.
 - Menambahkan fixture minimal `activity_logs` dengan grant MAINTAIN ke authenticated agar CI mencakup objek yang benar-benar diaudit. Menunggu rerun CI untuk memastikan migration C dan seluruh assertion lulus.
+
+- Rerun setelah fixture `activity_logs` menemukan gap kedua pada fixture: objek sequence CI belum mewarisi grant `service_role` yang memang ada di production. Migration C tidak mencabut grant tersebut; assertion membuktikan fixture kurang lengkap.
+- Menambahkan default sequence grant service_role untuk creator postgres dan supabase_admin di bootstrap CI, mengikuti ACL production yang diaudit. Assertion service_role tetap dipertahankan (USAGE/SELECT/UPDATE untuk kelima sequence).
+- Menunggu CI terbaru; jika gagal lagi, diagnosis berdasarkan log job dan perbaiki fixture/test secara spesifik, bukan melemahkan migration.
