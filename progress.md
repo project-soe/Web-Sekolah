@@ -3171,3 +3171,11 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Catatan penting: PostgreSQL global default EXECUTE PUBLIC tidak dapat dibatalkan hanya dengan REVOKE per-schema. Migration A harus mencabut default EXECUTE PUBLIC secara global untuk creator role postgres dan supabase_admin. Ini memengaruhi function baru yang dibuat kedua role di schema mana pun; perlu evaluasi kompatibilitas schema platform non-public sebelum merge.
 - Migration dan test script baru disiapkan di branch review; belum dijalankan pada database lokal maupun production. Tidak ada perubahan Supabase production.
 - Regression test aplikasi/browser belum dimulai. Tahap berikutnya adalah menjalankan migration A/B dan skrip validasi pada database restore lokal, memperbaiki temuan, lalu menjalankan regression test termasuk alur penambahan keanggotaan admin sebelum meminta persetujuan production.
+
+
+### Pemeriksaan kompatibilitas default ACL lintas schema
+
+- Sebelum uji lokal, dilakukan query read-only terhadap routine non-public yang dimiliki postgres/supabase_admin.
+- Ditemukan default EXECUTE PUBLIC yang sedang dipakai pada schema extensions (kedua creator role) dan graphql_public (supabase_admin). Migration A direvisi untuk memulihkan default tersebut pada schema yang sesuai setelah global revoke.
+- Schema pgbouncer dan vault saat ini tidak memiliki EXECUTE PUBLIC untuk routine milik kedua creator role; tidak diberi default PUBLIC baru.
+- Skrip uji lokal diperluas untuk memastikan pola default lintas schema ini dipertahankan.
