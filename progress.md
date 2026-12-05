@@ -3304,3 +3304,9 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Browser QA untuk penambahan keanggotaan admin belum dapat dilakukan: route `/admin/pengguna` dan action membership belum tersedia. Jangan menyamakan dengan `/admin/akses-siswa`.
 - Preview Cloudflare untuk head terbaru belum terverifikasi tersedia; komentar bot yang terlihat masih menunjuk build commit lebih lama dan status “Not deployed yet”. Tidak ada klaim browser/hosted smoke test lulus.
 - Production tidak diubah. PR #63 tetap terbuka; CI hijau tidak menggantikan backup terverifikasi, hosted compatibility review, dan smoke test.
+
+### Koreksi status preview Cloudflare
+
+- Komentar Cloudflare pada PR #63 mengonfirmasi preview deployment sukses untuk commit `6660d27d16cb286ffd510834705ecca5b2e2fc72`: `https://e67cbd49-web-sekolah.soegenglz7.workers.dev` (status Deployed).
+- Percobaan membuka URL melalui kanal web/browser yang tersedia di sesi ini ditolak/tidak dapat diakses, dan runtime container tidak memiliki DNS/internet. Karena itu status deployment terkonfirmasi dari Cloudflare bot, tetapi HTTP/browser smoke test belum dilakukan.
+- Route manajemen keanggotaan admin tetap belum ada di source `main`; browser QA tambah anggota belum siap. Jangan menganggap preview deployment sebagai bukti fitur membership tersedia.
