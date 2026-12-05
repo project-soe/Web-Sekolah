@@ -6,7 +6,7 @@ Project: `Web-Sekolah` (`nofznzznzjsvnkrmzpwx`). Dasar rancangan: audit katalog 
 
 ## Ringkasan temuan yang terkonfirmasi
 
-1. Default privileges schema `public` untuk creator `postgres` dan `supabase_admin` memberi:
+1. Default privileges schema `public` untuk creator `postgres` dan internal `supabase_admin` sama-sama luas, tetapi hanya milik `postgres` yang dapat diubah oleh migration aplikasi. Hosted Supabase tidak memberi role `postgres` membership ke `supabase_admin`; default role internal itu dikelola platform. Lihat [Supabase KB](https://supabase.com/kb/troubleshooting/cant-change-the-default-privileges-of-supabase_admin-in-the-public-schema-448af9).
    - EXECUTE fungsi baru kepada `anon`, `authenticated`, dan `service_role`;
    - hak DML tabel baru kepada `anon` dan `authenticated` (ACL `arwdm`), serta `service_role`;
    - hak sequence baru kepada `anon`, `authenticated`, dan `service_role` (ACL `rwU`).
@@ -21,25 +21,19 @@ Project: `Web-Sekolah` (`nofznzznzjsvnkrmzpwx`). Dasar rancangan: audit katalog 
 
 ### Tahap A — rapikan default privileges untuk objek baru
 
-Buat migration baru dengan perintah eksplisit untuk **kedua creator role** dan schema `public`:
+Buat migration baru untuk creator role aplikasi **`postgres` saja** pada schema `public`. Jangan mengubah default privileges `supabase_admin`; migration hosted akan gagal karena role `postgres` bukan anggota role internal tersebut.
 
 ```sql
 -- Fungsi baru: jangan otomatis menjadi RPC untuk PUBLIC/anon/authenticated.
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
   REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon, authenticated;
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
-  REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon, authenticated;
 
 -- Tabel baru: grant harus diberikan eksplisit oleh migration pemilik fitur.
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
   REVOKE ALL ON TABLES FROM anon, authenticated;
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
-  REVOKE ALL ON TABLES FROM anon, authenticated;
 
 -- Sequence baru: grant harus diberikan eksplisit bila memang dibutuhkan.
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
-  REVOKE ALL ON SEQUENCES FROM anon, authenticated;
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
   REVOKE ALL ON SEQUENCES FROM anon, authenticated;
 ```
 
@@ -70,7 +64,7 @@ Tahap C menghasilkan migration granular per objek/kelompok fitur, bukan satu rev
 ## Pengujian wajib sebelum production
 
 1. Terapkan migration A dan B terlebih dahulu pada database restore lokal/branch validation yang mencerminkan ACL, lalu jalankan `tests/database/run.sql` dan seluruh regression test.
-2. Verifikasi katalog default ACL untuk kedua creator role: tidak ada default EXECUTE ke PUBLIC/anon/authenticated; tidak ada default table/sequence grant ke anon/authenticated; service_role tetap sesuai rancangan.
+2. Verifikasi katalog default ACL untuk creator `postgres`: tidak ada default EXECUTE ke PUBLIC/anon/authenticated dan tidak ada default table/sequence grant ke anon/authenticated; service_role tetap sesuai rancangan. Pastikan default `supabase_admin` tetap tidak berubah dan objek probe yang dibuat olehnya masih mencerminkan grant platform.
 3. Verifikasi `has_permission(text)`: anon tidak dapat EXECUTE; authenticated dapat; perilaku RBAC tetap benar.
 4. Verifikasi fungsi event trigger tetap terpasang dan migration yang membuat tabel baru tetap berhasil.
 5. Smoke test HTTP/PostgREST: halaman publik, CMS admin/editor, Portal Siswa/Guru, absensi, PPDB submit/tracking, dan upload/cleanup dokumen privat.
@@ -109,16 +103,16 @@ Dua draft SQL disimpan pada branch `security/supabase-privilege-hardening`:
 - [Draft A — default privileges](sql-drafts/20261205_harden_public_default_privileges.sql)
 - [Draft B — routine ACL](sql-drafts/20261205_harden_public_routine_acl.sql)
 
-Draft A membatasi default privilege untuk objek baru pada schema public bagi creator `postgres` dan `supabase_admin`, dengan tetap mempertahankan default grant `service_role`. Draft B memperbaiki drift `has_permission(text)` dan mencabut EXECUTE API yang tidak diperlukan dari `rls_auto_enable()` serta `set_updated_at()`. Lima endpoint PPDB/undangan dan dua helper Storage sengaja dipertahankan.
+Draft A membatasi default privilege untuk objek baru pada schema public bagi creator `postgres` saja; default `supabase_admin` dikelola platform dan tidak dapat diubah, dengan tetap mempertahankan default grant `service_role`. Draft B memperbaiki drift `has_permission(text)` dan mencabut EXECUTE API yang tidak diperlukan dari `rls_auto_enable()` serta `set_updated_at()`. Lima endpoint PPDB/undangan dan dua helper Storage sengaja dipertahankan.
 
-File di atas masih berupa draft dokumentasi, bukan migration yang diterapkan. Nama migration resmi harus dibuat memakai `supabase migration new` di lingkungan CLI project; setelah itu isi draft disalin ke file timestamp yang dihasilkan. Sebelum dinyatakan siap, wajib diuji pada database restore lokal, termasuk effective default ACL untuk objek baru yang dibuat sebagai kedua creator role, event trigger, dan trigger `set_updated_at`.
+File di atas masih berupa draft dokumentasi, bukan migration yang diterapkan. Nama migration resmi harus dibuat memakai `supabase migration new` di lingkungan CLI project; setelah itu isi draft disalin ke file timestamp yang dihasilkan. Sebelum dinyatakan siap, wajib diuji pada database restore lokal, termasuk effective default ACL untuk objek baru yang dibuat sebagai creator `postgres` saja, event trigger, dan trigger `set_updated_at`.
 
 
 ## Catatan penting migration A — cakupan default EXECUTE PUBLIC
 
-PostgreSQL memberi EXECUTE kepada PUBLIC secara global sebagai default untuk function. REVOKE pada default privileges tingkat schema tidak dapat membatalkan grant global tersebut. Karena itu migration A mencabut default EXECUTE PUBLIC secara global untuk creator role `postgres` dan `supabase_admin`, lalu mencabut grant khusus anon/authenticated pada schema public.
+PostgreSQL memberi EXECUTE kepada PUBLIC secara global sebagai default untuk function. REVOKE pada default privileges tingkat schema tidak dapat membatalkan grant global tersebut. Karena itu migration A mencabut default EXECUTE PUBLIC secara global untuk creator role `postgres` saja, lalu mencabut grant khusus anon/authenticated pada schema public.
 
-Dampak ini hanya untuk function baru yang dibuat oleh kedua creator role setelah migration; function yang sudah ada tidak berubah. Namun cakupan creator-role-wide dapat memengaruhi function baru di schema lain apabila kelak dibuat oleh kedua role tersebut. Sebelum merge, audit dan uji harus memastikan migration Supabase/platform yang membuat function di schema non-public tidak bergantung pada default EXECUTE PUBLIC. Jangan menganggap migration A sepenuhnya terbatas ke schema public.
+Dampak ini hanya untuk function baru yang dibuat oleh role `postgres` setelah migration; function yang sudah ada tidak berubah. Function yang dibuat oleh `supabase_admin` tetap mengikuti default platform dan migration aplikasi tidak boleh membuat objek public menggunakan role tersebut. Namun cakupan creator-role-wide dapat memengaruhi function baru di schema lain apabila kelak dibuat oleh role `postgres` saja. Sebelum merge, audit dan uji harus memastikan migration Supabase/platform yang membuat function di schema non-public tidak bergantung pada default EXECUTE PUBLIC. Jangan menganggap migration A sepenuhnya terbatas ke schema public.
 
 
 ### Validasi dampak default EXECUTE lintas schema
@@ -129,7 +123,7 @@ Katalog production menunjukkan routine non-public yang dimiliki creator role:
 - `pgbouncer`: supabase_admin 1 routine (tidak EXECUTE PUBLIC).
 - `vault`: supabase_admin 5 routine (tidak EXECUTE PUBLIC).
 
-Karena migration A harus mencabut global default EXECUTE PUBLIC untuk menutup default RPC di public, migration juga secara eksplisit mengembalikan default EXECUTE PUBLIC pada schema `extensions` untuk kedua creator role dan `graphql_public` untuk `supabase_admin`, mengikuti pola ACL yang ada. Tidak ada perubahan ACL pada function yang sudah ada. Default function di `pgbouncer` dan `vault` tetap tidak diberi PUBLIC. Ini perlu diverifikasi melalui test lokal.
+Karena migration A harus mencabut global default EXECUTE PUBLIC untuk menutup default RPC di public, migration juga secara eksplisit mengembalikan default EXECUTE PUBLIC pada schema `extensions` untuk creator `postgres` saja dan `graphql_public` untuk `supabase_admin`, mengikuti pola ACL yang ada. Tidak ada perubahan ACL pada function yang sudah ada. Default function di `pgbouncer` dan `vault` tetap tidak diberi PUBLIC. Ini perlu diverifikasi melalui test lokal.
 
 ## Tahap C — ACL objek lama (migration disiapkan dan CI lulus)
 
