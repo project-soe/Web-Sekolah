@@ -3410,3 +3410,6 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Isi SQL lima file tersebut dipertahankan identik; perubahan pada branch ini hanya menyelaraskan nama file dengan versi yang sudah tercatat di production agar supabase migration list tidak menganggap lima migration sebagai versi lokal baru yang belum diterapkan.
 - Branch fix/reconcile-production-migration-history dibuat dari main commit 744a094e9a2db9b381ecec251624a579e14e0858. Lima file diberi nama sesuai versi remote dan lima nama lama dihapus. Tidak ada SQL baru, DDL, data, ACL, Auth, Storage, deployment, atau perubahan Supabase production yang dilakukan.
 - Gerbang berikutnya: verifikasi diff rename-only, jalankan CI/database regression pada PR, lalu pastikan migration list lokal/remote cocok sebelum tenant foundation. Tenant implementation tetap additive dan harus diuji dua tenant pada database lokal/branch validation sebelum cutover production.
+
+
+- CI PR #70 run #616 mengungkap regression runner masih merujuk tiga nama migration A/B/C yang lama; referensi D/E juga masih memakai prefix lama. Penyebab kegagalan adalah file tidak ditemukan, bukan kegagalan SQL assertion. Referensi di tests/database/run.sql, rollback draft, dan privilege-hardening plan diperbarui agar memakai versi production yang benar. CI dijalankan ulang setelah koreksi.
