@@ -3150,3 +3150,10 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Tidak ada GRANT/REVOKE, DDL, perubahan data, Auth, Storage, konfigurasi, atau deployment production. Tahap berikutnya: siapkan migration A dan B, lalu uji pada database restore lokal dan regression test sebelum meminta persetujuan production.
 
 - Koreksi urutan dokumentasi: audit ACL objek lama adalah langkah 1/prasyarat sebelum migration A/B, bukan tahap sesudahnya.
+
+### Persiapan manajemen keanggotaan admin
+
+- Membuka branch `feat/admin-user-membership` terpisah dari `main` untuk membangun halaman `/admin/pengguna` dan alur penambahan/pencabutan role admin.
+- Batas akses yang sudah diverifikasi: hanya `super_admin` yang memiliki `users:assign_roles`; policy RLS `user_roles` sudah mensyaratkan permission itu dan `role_assignable()` mencegah role `super_admin` diberikan oleh non-superadmin.
+- Implementasi akan menggunakan RPC SECURITY DEFINER yang memeriksa actor, email Auth terkonfirmasi, role yang diizinkan, dan mencegah pencabutan superadmin terakhir; direct INSERT/DELETE membership akan ditutup agar seluruh perubahan melewati guard atomik.
+- Akun siswa/guru tetap dikelola melalui alur undangan/portal yang ada, bukan penetapan role manual dari halaman admin. Tidak ada akun atau membership production yang diubah selama pengerjaan.
