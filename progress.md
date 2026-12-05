@@ -3189,3 +3189,14 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Skrip test lokal tersedia: `docs/sql-drafts/20261205_harden_public_acl_local_test.sql`; semua test dibungkus transaksi dan diakhiri ROLLBACK.
 - Belum ada akses dari sesi ini ke socket PostgreSQL lokal Android pada port 55432, sehingga pengujian runtime belum dapat diklaim selesai. Langkah berikutnya meminta hasil eksekusi pada database `restore_validation`; jika ada kegagalan, perbaiki dulu sebelum regression/browser test.
 - Pengujian browser, terutama penambahan keanggotaan admin, belum dimulai. Pengguna akan diberi tahu secara eksplisit setelah uji lokal dan persiapan regression test siap.
+
+
+## 2026-12-05 — Otomasi uji hardening ACL melalui GitHub Actions
+
+- Menindaklanjuti arahan agar pengujian dan perbaikan yang dapat dilakukan melalui GitHub/Supabase dikerjakan langsung oleh assistant, bukan dialihkan sebagai tugas terminal Android.
+- Menemukan gap pada fixture PostgreSQL CI: role `supabase_admin`, schema `graphql_public`, dan event trigger platform `rls_auto_enable()` belum disimulasikan. Tanpa fixture tersebut, skrip hardening A/B tidak dapat diuji secara representatif.
+- Memperluas `tests/database/bootstrap.sql` dengan role/schema dan fixture event trigger yang meniru perilaku Supabase untuk database CI terisolasi. Fixture ini hanya untuk PostgreSQL sementara di GitHub Actions; tidak menyentuh Supabase production.
+- Memperluas `tests/database/run.sql` agar setelah regression migration yang ada, CI menerapkan migration A/B lalu menjalankan `docs/sql-drafts/20261205_harden_public_acl_local_test.sql` (transaksional dan ROLLBACK).
+- Perubahan ada pada branch `security/supabase-privilege-hardening`; workflow CI akan berjalan setelah branch diajukan sebagai pull request. Hasil runtime belum boleh diklaim sampai job database-tests benar-benar hijau.
+- Pemeriksaan Supabase production tetap read-only: migration masih 48 versi hingga `20261130120000_school_legal_accreditation`; ACL live belum berubah. Tidak ada migration, ACL, data, Auth, Storage, konfigurasi, atau deployment production yang diterapkan.
+- Supabase tidak memiliki development branch saat diperiksa. Pembuatan branch Supabase dapat menimbulkan biaya, jadi tidak dilakukan diam-diam. Tahap berikutnya adalah menjalankan CI terisolasi, memperbaiki kegagalan, lalu regression/smoke test yang memang dapat dilakukan tanpa mengubah production.
