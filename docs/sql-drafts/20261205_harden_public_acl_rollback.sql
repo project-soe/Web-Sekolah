@@ -7,7 +7,7 @@
 -- 2026-12-05 production read-only audit. It intentionally reopens direct API
 -- sequence access, PUBLIC/anon trigger-function EXECUTE, and broad defaults.
 -- Do NOT run unless a reviewed rollback decision explicitly requires it.
--- This file is documentation/draft only; it is not included in CI runners.
+-- This draft is executed only by the disposable PostgreSQL CI runner to verify rollback behavior; it is never applied to hosted Supabase.
 
 BEGIN;
 
