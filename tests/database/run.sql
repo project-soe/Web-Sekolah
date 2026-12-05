@@ -2080,3 +2080,40 @@ $applicant_upload_assertions$;
 reset role;
 
 \echo 'Database migration assertions passed.'
+
+-- Match the audited hosted Supabase state: service_role has full access
+-- to all five public sequences. Hardening migrations must leave it untouched.
+GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO service_role;
+
+\echo '6. Configure audited pre-hardening public default privileges'
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+  GRANT EXECUTE ON FUNCTIONS TO anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
+  GRANT EXECUTE ON FUNCTIONS TO anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE, DELETE, MAINTAIN ON TABLES TO anon, authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+  GRANT ALL PRIVILEGES ON TABLES TO service_role;
+ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
+  GRANT ALL PRIVILEGES ON TABLES TO anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+  GRANT ALL PRIVILEGES ON SEQUENCES TO anon, authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
+  GRANT ALL PRIVILEGES ON SEQUENCES TO anon, authenticated;
+
+\echo '7. Apply public ACL hardening migrations A and B'
+\i supabase/migrations/20261205160000_harden_public_default_privileges.sql
+\i supabase/migrations/20261205160100_harden_public_routine_acl.sql
+\i supabase/migrations/20261205160200_harden_legacy_relation_acl.sql
+
+\echo '8. Verify hardening ACLs, platform defaults, and trigger behavior'
+\i docs/sql-drafts/20261205_harden_public_acl_local_test.sql
+\echo '9. Verify manual rollback restores the audited pre-hardening ACL state'
+\i docs/sql-drafts/20261205_harden_public_acl_rollback.sql
+\i docs/sql-drafts/20261205_harden_public_acl_rollback_test.sql
+
+\echo '10. Reapply A/B/C and verify the final hardened state again'
+\i supabase/migrations/20261205160000_harden_public_default_privileges.sql
+\i supabase/migrations/20261205160100_harden_public_routine_acl.sql
+\i supabase/migrations/20261205160200_harden_legacy_relation_acl.sql
+\i docs/sql-drafts/20261205_harden_public_acl_local_test.sql

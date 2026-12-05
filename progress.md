@@ -3150,3 +3150,163 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Tidak ada GRANT/REVOKE, DDL, perubahan data, Auth, Storage, konfigurasi, atau deployment production. Tahap berikutnya: siapkan migration A dan B, lalu uji pada database restore lokal dan regression test sebelum meminta persetujuan production.
 
 - Koreksi urutan dokumentasi: audit ACL objek lama adalah langkah 1/prasyarat sebelum migration A/B, bukan tahap sesudahnya.
+
+## 2026-12-05 — Persiapan migration privilege hardening A/B
+
+- Membuat branch review `security/supabase-privilege-hardening` dari progres audit ACL.
+- Menambahkan draft A untuk memperketat default privileges objek baru pada schema public bagi creator `postgres` dan `supabase_admin`; default `service_role` dipertahankan.
+- Menambahkan draft B untuk memperbaiki drift EXECUTE `has_permission(text)`, serta mencabut EXECUTE API yang tidak diperlukan dari fungsi event trigger `rls_auto_enable()` dan trigger `set_updated_at()`.
+- Lima endpoint PPDB/undangan dan dua helper Storage tetap dipertahankan; tidak ada revoke massal terhadap schema Storage/Realtime/Auth/Extensions.
+- Draft SQL berada di `docs/sql-drafts/`; belum menjadi migration resmi karena file migration harus dibuat melalui `supabase migration new` pada CLI project.
+- Belum ada SQL draft yang dijalankan pada database mana pun. Tidak ada perubahan production.
+- Tahap berikutnya: buat migration resmi via CLI, terapkan hanya pada database restore lokal, verifikasi effective default ACL dan trigger/event trigger, lalu regression test.
+
+
+## 2026-12-05 — Migration resmi dan pengujian lokal disiapkan
+
+- Menambahkan dua file migration timestamped pada branch review:
+  - `20261205160000_harden_public_default_privileges.sql`
+  - `20261205160100_harden_public_routine_acl.sql`
+- Menambahkan skrip validasi lokal transaksional di `docs/sql-drafts/20261205_harden_public_acl_local_test.sql`. Skrip memeriksa privilege routine, kelima endpoint PPDB/undangan, dua helper Storage, default ACL untuk objek yang dibuat oleh postgres/supabase_admin, trigger updated_at, serta event trigger RLS. Objek tes di-ROLLBACK.
+- Catatan penting: PostgreSQL global default EXECUTE PUBLIC tidak dapat dibatalkan hanya dengan REVOKE per-schema. Migration A harus mencabut default EXECUTE PUBLIC secara global untuk creator role postgres dan supabase_admin. Ini memengaruhi function baru yang dibuat kedua role di schema mana pun; perlu evaluasi kompatibilitas schema platform non-public sebelum merge.
+- Migration dan test script baru disiapkan di branch review; belum dijalankan pada database lokal maupun production. Tidak ada perubahan Supabase production.
+- Regression test aplikasi/browser belum dimulai. Tahap berikutnya adalah menjalankan migration A/B dan skrip validasi pada database restore lokal, memperbaiki temuan, lalu menjalankan regression test termasuk alur penambahan keanggotaan admin sebelum meminta persetujuan production.
+
+
+### Pemeriksaan kompatibilitas default ACL lintas schema
+
+- Sebelum uji lokal, dilakukan query read-only terhadap routine non-public yang dimiliki postgres/supabase_admin.
+- Ditemukan default EXECUTE PUBLIC yang sedang dipakai pada schema extensions (kedua creator role) dan graphql_public (supabase_admin). Migration A direvisi untuk memulihkan default tersebut pada schema yang sesuai setelah global revoke.
+- Schema pgbouncer dan vault saat ini tidak memiliki EXECUTE PUBLIC untuk routine milik kedua creator role; tidak diberi default PUBLIC baru.
+- Skrip uji lokal diperluas untuk memastikan pola default lintas schema ini dipertahankan.
+
+
+## Status checkpoint sebelum uji lokal (2026-12-05)
+
+- Migration A dan B sudah memiliki nama timestamp resmi di `supabase/migrations/` pada branch review; belum di-merge dan belum dijalankan.
+- Migration A sudah direvisi berdasarkan inventaris schema: global PUBLIC EXECUTE dicabut untuk creator role postgres/supabase_admin, lalu default PUBLIC EXECUTE dipulihkan hanya untuk extensions (kedua creator) dan graphql_public (supabase_admin), mengikuti ACL routine yang sedang ada. Default table/sequence/function di public untuk anon/authenticated tetap dibatasi.
+- Migration B mempertahankan endpoint PPDB/undangan dan helper Storage; mencabut drift `has_permission(text)` dari anon serta EXECUTE API untuk dua fungsi trigger/event.
+- Skrip test lokal tersedia: `docs/sql-drafts/20261205_harden_public_acl_local_test.sql`; semua test dibungkus transaksi dan diakhiri ROLLBACK.
+- Belum ada akses dari sesi ini ke socket PostgreSQL lokal Android pada port 55432, sehingga pengujian runtime belum dapat diklaim selesai. Langkah berikutnya meminta hasil eksekusi pada database `restore_validation`; jika ada kegagalan, perbaiki dulu sebelum regression/browser test.
+- Pengujian browser, terutama penambahan keanggotaan admin, belum dimulai. Pengguna akan diberi tahu secara eksplisit setelah uji lokal dan persiapan regression test siap.
+
+
+## 2026-12-05 — Otomasi uji hardening ACL melalui GitHub Actions
+
+- Menindaklanjuti arahan agar pengujian dan perbaikan yang dapat dilakukan melalui GitHub/Supabase dikerjakan langsung oleh assistant, bukan dialihkan sebagai tugas terminal Android.
+- Menemukan gap pada fixture PostgreSQL CI: role `supabase_admin`, schema `graphql_public`, dan event trigger platform `rls_auto_enable()` belum disimulasikan. Tanpa fixture tersebut, skrip hardening A/B tidak dapat diuji secara representatif.
+- Memperluas `tests/database/bootstrap.sql` dengan role/schema dan fixture event trigger yang meniru perilaku Supabase untuk database CI terisolasi. Fixture ini hanya untuk PostgreSQL sementara di GitHub Actions; tidak menyentuh Supabase production.
+- Memperluas `tests/database/run.sql` agar setelah regression migration yang ada, CI menerapkan migration A/B lalu menjalankan `docs/sql-drafts/20261205_harden_public_acl_local_test.sql` (transaksional dan ROLLBACK).
+- Perubahan ada pada branch `security/supabase-privilege-hardening`; workflow CI akan berjalan setelah branch diajukan sebagai pull request. Hasil runtime belum boleh diklaim sampai job database-tests benar-benar hijau.
+- Pemeriksaan Supabase production tetap read-only: migration masih 48 versi hingga `20261130120000_school_legal_accreditation`; ACL live belum berubah. Tidak ada migration, ACL, data, Auth, Storage, konfigurasi, atau deployment production yang diterapkan.
+- Supabase tidak memiliki development branch saat diperiksa. Pembuatan branch Supabase dapat menimbulkan biaya, jadi tidak dilakukan diam-diam. Tahap berikutnya adalah menjalankan CI terisolasi, memperbaiki kegagalan, lalu regression/smoke test yang memang dapat dilakukan tanpa mengubah production.
+
+
+### Hasil CI PR #63 — pemeriksaan sementara
+
+- GitHub Actions run `47505145563` mulai berjalan pada PR #63.
+- Job `database-tests` **SUCCESS**: semua migration regression yang ada, migration hardening A/B, skrip validasi ACL transaksional, serta dua tes konkurensi selesai tanpa error.
+- Job `check`: lint, typecheck, dan unit test **SUCCESS**; build masih berjalan saat checkpoint ini dicatat.
+- Ini membuktikan migration A/B dan assertion ACL bekerja pada fixture PostgreSQL 17 ephemeral yang sudah dilengkapi kompatibilitas Supabase yang dibutuhkan. Ini bukan pengujian full-fidelity restore production atau HTTP/PostgREST/Storage hosted.
+- Production tetap belum berubah; jangan merge PR atau terapkan migration ke production sebelum pemeriksaan job selesai, review SQL, regression browser/HTTP yang relevan, dan persetujuan eksplisit.
+
+
+## 2026-12-05 — Tahap C: hardening ACL objek lama (rancangan + CI)
+
+- Pemeriksaan katalog production read-only mengonfirmasi 12 tabel memiliki privilege PostgreSQL 17 `MAINTAIN` untuk `authenticated`: `academic_years`, `activity_logs`, `class_groups`, `permissions`, `role_permissions`, `roles`, `student_class_enrollments`, `student_class_history`, `student_status_history`, `students`, `user_roles`, dan `users`. Tidak ada operasi aplikasi normal yang memerlukan privilege administratif ini.
+- Audit relasi sequence mengonfirmasi lima sequence. Empat sequence terkait identity column; authenticated memiliki INSERT langsung hanya pada tabel `student_class_history` dan `student_status_history`, sehingga dua sequence itu tetap memerlukan USAGE untuk `nextval`. Dua tabel history lain memakai jalur server/trigger; PPDB memakai SECURITY DEFINER RPC. Tidak diperlukan SELECT/UPDATE sequence langsung untuk aplikasi.
+- Menambahkan migration `20261205160200_harden_legacy_relation_acl.sql`: mencabut MAINTAIN dari 12 tabel; mencabut seluruh akses sequence dari anon; mencabut seluruh akses sequence authenticated kecuali USAGE pada dua identity sequence yang diperlukan; mempertahankan seluruh grant service_role.
+- Memperluas assertion lokal agar memverifikasi privilege sequence secara minimal, dua USAGE yang diperlukan tetap ada, dan authenticated tidak memiliki MAINTAIN pada 12 tabel.
+- Memasukkan migration C ke `tests/database/run.sql` setelah A/B, sebelum skrip validasi.
+- Semua pemeriksaan Supabase production tetap SELECT-only. Migration C belum dijalankan pada production; menunggu hasil CI dan review. Tidak ada merge, deployment, atau perubahan database production.
+
+- Memperketat assertion sequence: anon harus kehilangan SELECT/UPDATE/USAGE pada kelima sequence; authenticated tidak boleh mengakses tiga sequence server-managed, hanya USAGE pada dua identity sequence yang diperlukan; SELECT/UPDATE tidak boleh tersisa; seluruh privilege service_role harus tetap ada.
+- CI A/B/C berjalan ulang pada commit terbaru setelah assertion diperluas. Tunggu hasil final sebelum status tahap C dinyatakan lulus.
+
+- CI run #551 mengungkap fixture PostgreSQL belum membuat `public.activity_logs`, padahal tabel ini ada di production dan termasuk daftar 12 tabel MAINTAIN. Migration sengaja gagal tertutup saat objek wajib tidak ada; bukan mengubah migration untuk melewati objek hilang.
+- Menambahkan fixture minimal `activity_logs` dengan grant MAINTAIN ke authenticated agar CI mencakup objek yang benar-benar diaudit. Menunggu rerun CI untuk memastikan migration C dan seluruh assertion lulus.
+
+- Rerun setelah fixture `activity_logs` menemukan gap kedua pada fixture: objek sequence CI belum mewarisi grant `service_role` yang memang ada di production. Migration C tidak mencabut grant tersebut; assertion membuktikan fixture kurang lengkap.
+- Menambahkan default sequence grant service_role untuk creator postgres dan supabase_admin di bootstrap CI, mengikuti ACL production yang diaudit. Assertion service_role tetap dipertahankan (USAGE/SELECT/UPDATE untuk kelima sequence).
+- Menunggu CI terbaru; jika gagal lagi, diagnosis berdasarkan log job dan perbaiki fixture/test secara spesifik, bukan melemahkan migration.
+
+### Hasil CI final hardening A/B/C — run #554
+
+- CI PostgreSQL 17 ephemeral pada commit `126227d8f3822980515e66f74c028d2793e79b2f` **SUCCESS**.
+- Job `database-tests` lulus: migration regression, migration A/B/C, assertion default ACL/routine/sequence/MAINTAIN, trigger dan event trigger, PPDB/Storage DB assertions, serta tes konkurensi aktivasi tahun ajaran dan kapasitas kelas.
+- Job `check` lulus: install frozen lockfile, lint, typecheck, unit test, dan build.
+- Migration C memetakan sequence: anon tidak punya SELECT/UPDATE/USAGE pada lima sequence; authenticated hanya punya USAGE pada dua identity sequence yang perlu untuk direct INSERT dan tidak punya SELECT/UPDATE; service_role mempertahankan USAGE/SELECT/UPDATE. MAINTAIN dicabut dari 12 tabel.
+- Fixture CI dilengkapi activity_logs dan default sequence grants service_role berdasarkan audit production; migration tetap gagal tertutup bila objek wajib tidak ada.
+- Production tetap read-only dan belum berubah. CI tidak menggantikan full restore production maupun smoke test HTTP/PostgREST/Storage hosted. Tidak ada merge, deployment, migration production, atau perubahan ACL production.
+- Audit juga memastikan route admin saat ini belum memiliki halaman manajemen membership/role; `/admin/akses-siswa` khusus verifikasi pendaftaran Portal Siswa dan `/admin/pengaturan` hanya tema. Browser test penambahan keanggotaan admin belum siap sampai UI/aksi membership tersedia dan diuji di preview.
+- Langkah berikutnya: final review migration A/B/C dan rollback plan; lalu siapkan jalur hosted validation/preview tanpa menyentuh production. Setelah itu lanjutkan fitur membership admin sebagai pekerjaan terpisah sebelum browser QA.
+
+- Menyiapkan rollback manual terpisah `docs/sql-drafts/20261205_harden_public_acl_rollback.sql`. Isinya membalik A/B/C ke ACL pra-hardening yang tercatat dalam audit, termasuk mengembalikan MAINTAIN, grant sequence, EXECUTE trigger/event, dan default ACL lama. File diberi peringatan eksplisit dan tidak dipanggil CI; tidak dijalankan.
+- Production re-check setelah CI tetap menunjukkan 48 migration terakhir hingga `20261130120000_school_legal_accreditation`; anon masih memiliki EXECUTE drift/sequence dan authenticated masih memiliki MAINTAIN. Ini mengonfirmasi tidak ada perubahan production dari pekerjaan ini.
+- Review rollback: default table grants dibedakan sesuai audit asli—creator `postgres` dipulihkan ke SELECT/INSERT/UPDATE/DELETE/MAINTAIN, sedangkan `supabase_admin` ke ALL. Ini menghindari rollback yang tanpa sengaja menambah TRUNCATE/REFERENCES/TRIGGER untuk default milik postgres.
+
+### Supabase Security Advisor baseline (read-only, 2026-12-05)
+
+- Security checks complete; performance advisor returned no findings.
+- Advisor reports 9 anon-callable SECURITY DEFINER routines. Of these, migration B targets the unintended drift `has_permission(text)` and event-trigger `rls_auto_enable()`; five PPDB/invitation RPCs and two Storage policy helpers remain intentionally callable by anon.
+- Advisor reports 38 authenticated-callable SECURITY DEFINER routines. This is not automatically a vulnerability; each RPC must be reviewed against its permission/ownership checks in a separate function-surface audit. Do not mass-revoke.
+- Eight RLS-enabled/no-policy tables are internal workflow/history/rate-limit tables; their ACLs currently keep API roles out. Preserve this private design.
+- Auth leaked-password protection is disabled (one warning). This is a separate Supabase Auth configuration change and was not modified; it requires its own review and explicit approval.
+
+### Validasi rollback manual di CI
+
+- Menambahkan assertion khusus untuk `docs/sql-drafts/20261205_harden_public_acl_rollback.sql`: CI menerapkan rollback pada database ephemeral, memeriksa bahwa ACL pra-hardening yang diaudit kembali (MAINTAIN, sequence, routine EXECUTE, default privileges), lalu menerapkan ulang A/B/C dan menjalankan kembali seluruh assertion hardening.
+- Ini memverifikasi syntax dan arah rollback tanpa menyentuh Supabase production. Hasil CI untuk perubahan ini masih menunggu.
+
+
+- CI run #552 meluluskan lint, typecheck, unit test, dan build, tetapi database-tests menemukan assertion fixture yang keliru: service_role pada fixture belum diberi grant sequence, sementara audit production read-only mengonfirmasi service_role memang memiliki USAGE/SELECT/UPDATE pada kelima sequence.
+- Memperbaiki fixture runner dengan mereplikasi grant service_role yang teramati sebelum migration hardening dijalankan. Migration C tetap tidak mengubah grant service_role; assertion akan memastikan seluruh privilege itu tetap terjaga.
+- Tidak melemahkan migration atau mengubah grant production. Menunggu CI ulang untuk memastikan migration C, rollback draft + rollback assertions, dan re-apply A/B/C semuanya lulus.
+
+- CI rollback check awal menunjukkan assertion katalog global default ACL terlalu mengasumsikan PostgreSQL selalu menyimpan grant baseline PUBLIC sebagai baris `pg_default_acl`. Pada PostgreSQL, baseline bawaan dapat direpresentasikan dengan tidak adanya baris. Rollback script tidak error; test diperbaiki untuk memverifikasi perilaku efektif dengan membuat probe function sebagai `postgres` dan `supabase_admin`, memeriksa PUBLIC EXECUTE, lalu ROLLBACK seluruh probe.
+- CI rerun menunggu; rollback belum dinyatakan lulus sampai probe dan seluruh forward reapply berhasil.
+
+
+- Memperbaiki dokumentasi rollback agar jelas: skrip rollback memang dijalankan hanya di PostgreSQL ephemeral CI untuk menguji reversibilitas, tidak pernah dijalankan pada Supabase hosted/production.
+- CI sebelumnya juga mengungkap asumsi katalog default PUBLIC EXECUTE. Assertion rollback kini membuat fungsi probe baru sebagai `postgres` dan `supabase_admin`, lalu memeriksa ACL efektif; ini menguji perilaku default PostgreSQL tanpa mengharuskan baris override `pg_default_acl` tetap ada.
+- CI terbaru setelah perbaikan fixture service_role dan probe rollback sedang berjalan. Tunggu run final untuk status A/B/C + rollback + re-apply.
+
+- Rollback behavioral test berikutnya menunjukkan fixture CI belum merepresentasikan default ACL pra-hardening pada schema public (anon/authenticated grants pada functions/tables/sequences). Production memiliki default tersebut; fixture sebelumnya hanya meniru grant sequence service_role.
+- Menambahkan setup default ACL pra-hardening tepat setelah regression test lama dan sebelum migration A/B/C. Dengan begitu CI dapat menguji siklus: ACL awal ter-audit → A/B/C → assertion hardening → rollback → assertion ACL awal → A/B/C ulang → assertion hardening ulang. Perubahan hanya pada PostgreSQL ephemeral.
+
+
+- CI run #569 berhasil melewati lint/typecheck/unit test; database rollback assertion menemukan konflik nama variabel PL/pgSQL `grantee` dengan kolom ACL. Assertion rollback diperbaiki dengan nama variabel lokal berawalan `v_` agar referensi katalog tidak ambigu.
+- Perbaikan ini hanya menyentuh skrip tes rollback CI; migration hardening dan production tidak berubah. Menunggu run berikutnya.
+
+### CI final: hardening + rollback + reapply — run #574
+
+- GitHub Actions run #574 pada commit `9b6aa6b51d156afb64ccf6109b25f78b03cf9493` **SUCCESS** untuk kedua job.
+- `database-tests` lulus: migration regression, A/B/C, ACL assertions, rollback manual pada PostgreSQL ephemeral, assertion pemulihan seluruh ACL pra-hardening, re-apply A/B/C, assertion hardening ulang, dan kedua concurrency tests.
+- `check` lulus: frozen install, lint, typecheck, unit tests, dan build.
+- Rollback diuji terhadap default ACL fixture yang kini mencerminkan baseline production: default anon/authenticated grants pada public functions/tables/sequences serta default sequence grants service_role.
+- Hasil ini berlaku untuk PostgreSQL 17 CI terisolasi. Tidak membuktikan full restore production atau HTTP/PostgREST/Storage hosted. Production tetap tidak berubah dan PR #63 belum digabung.
+
+### Pemeriksaan lanjutan RBAC dan kesiapan browser QA
+
+- Pemeriksaan read-only role-permission menunjukkan tidak ada role biasa yang diberi `users:assign_roles`; fungsi `has_permission` memberi akses penuh hanya kepada super_admin. Ini sesuai model bahwa perubahan keanggotaan admin adalah operasi superadmin.
+- Navigasi `Pengguna` dan `Role dan Permission` sudah ada sebagai placeholder di `src/config/navigation.ts`, tetapi `/admin/pengguna` dan `/admin/role` belum masuk daftar route yang diimplementasikan dan belum ada page/action membership di `main`. `/admin/akses-siswa` bukan halaman manajemen admin; itu khusus verifikasi pendaftaran Portal Siswa.
+- Karena itu browser QA penambahan keanggotaan admin belum bisa dimulai. Jangan arahkan pengujian ke route yang belum ada. Implementasi UI/action membership harus menjadi PR terpisah dengan guard superadmin, audit log, dan tes RLS sebelum preview browser.
+- Audit awal pada sampel SECURITY DEFINER yang sensitif menunjukkan search_path dikunci kosong, pemeriksaan permission/identitas pada mutasi admin, dan filter auth.uid pada fungsi profil siswa/guru. Ini bukan pengganti review semua 38 routine authenticated; audit fungsi penuh tetap pekerjaan terpisah. Tidak ada ACL mass revoke.
+
+### CI head terbaru dan audit lanjutan SECURITY DEFINER — 2026-12-05
+
+- GitHub Actions run #578 pada head PR `6660d27d16cb286ffd510834705ecca5b2e2fc72` **SUCCESS** untuk kedua job: database-tests (A/B/C, hardening assertions, rollback + pemulihan ACL, re-apply, concurrency tests) dan check (install, lint, typecheck, unit, build).
+- Audit Supabase production tetap read-only. Migration history production terakhir `20261130120000`; migration hardening A/B/C belum diterapkan. Tidak ada Supabase development branch aktif.
+- Supabase Security Advisor saat ini melaporkan 9 SECURITY DEFINER callable oleh anon dan 38 callable oleh authenticated. Migration B menangani drift `has_permission(text)` serta fungsi trigger/event, dan sengaja mempertahankan lima endpoint PPDB/undangan plus dua helper Storage yang dipakai Storage RLS.
+- Pemeriksaan katalog menunjukkan 38 routine authenticated dimiliki `postgres` dan memakai `search_path` kosong (kecuali event trigger `rls_auto_enable()` yang memakai `pg_catalog`). Sebagian besar melakukan pemeriksaan permission atau mengikat operasi ke `auth.uid()`. Audit semantik penuh dan uji HTTP/PostgREST masih perlu dilanjutkan; linter Advisor bukan bukti otomatis kerentanan.
+- Temuan tindak lanjut: `log_activity(...)` menerima panggilan dari setiap akun aktif dan mengambil user id dari `auth.uid()`, tetapi tidak membatasi `p_action`, `p_module`, atau target entity berdasarkan permission. Ini memungkinkan akun aktif memalsukan/mengotori catatan aktivitas modul lain. Tidak dimasukkan ke PR ACL A/B/C; perlu perbaikan terpisah yang tetap mengizinkan pencatatan login/logout guru/siswa dan aktivitas admin yang sah.
+- Security Advisor juga menandai leaked-password protection Auth nonaktif. Ini konfigurasi Auth terpisah dan belum diubah.
+- Browser QA untuk penambahan keanggotaan admin belum dapat dilakukan: route `/admin/pengguna` dan action membership belum tersedia. Jangan menyamakan dengan `/admin/akses-siswa`.
+- Preview Cloudflare untuk head terbaru belum terverifikasi tersedia; komentar bot yang terlihat masih menunjuk build commit lebih lama dan status “Not deployed yet”. Tidak ada klaim browser/hosted smoke test lulus.
+- Production tidak diubah. PR #63 tetap terbuka; CI hijau tidak menggantikan backup terverifikasi, hosted compatibility review, dan smoke test.
+
+### Koreksi status preview Cloudflare
+
+- Komentar Cloudflare pada PR #63 mengonfirmasi preview deployment sukses untuk commit `6660d27d16cb286ffd510834705ecca5b2e2fc72`: `https://e67cbd49-web-sekolah.soegenglz7.workers.dev` (status Deployed).
+- Percobaan membuka URL melalui kanal web/browser yang tersedia di sesi ini ditolak/tidak dapat diakses, dan runtime container tidak memiliki DNS/internet. Karena itu status deployment terkonfirmasi dari Cloudflare bot, tetapi HTTP/browser smoke test belum dilakukan.
+- Route manajemen keanggotaan admin tetap belum ada di source `main`; browser QA tambah anggota belum siap. Jangan menganggap preview deployment sebagai bukti fitur membership tersedia.

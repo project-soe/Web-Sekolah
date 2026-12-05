@@ -50,7 +50,7 @@ Jangan mencabut default grant `service_role` dalam tahap ini. Setelah migration,
 Migration terpisah perlu:
 - `REVOKE ALL ON FUNCTION public.has_permission(text) FROM PUBLIC, anon;`
 - Pastikan `authenticated` dan `service_role` tetap memiliki EXECUTE sesuai migration fondasi.
-- `REVOKE ALL ON FUNCTION public.rls_auto_enable() FROM PUBLIC, anon, authenticated;` (fungsi event trigger tetap dijalankan oleh mekanisme event trigger; uji ownership/privilege sebelum dan sesudah).
+- `REVOKE ALL ON FUNCTION public.rls_auto_enable() FROM PUBLIC, anon, authenticated;` (fungsi event trigger tetap dijalankan oleh mekanisme event trigger; uji pemasangan dan eksekusi event trigger).\n- `REVOKE ALL ON FUNCTION public.set_updated_at() FROM PUBLIC, anon, authenticated;` (fungsi trigger generik; trigger existing harus tetap berjalan).
 - Jangan mengubah grant lima endpoint publik PPDB/undangan.
 - Jangan mencabut dua helper Storage dari `anon` sampai alternatif policy diuji; pilihan jangka menengah adalah memindah helper ke schema non-exposed yang dapat dipanggil policy, tetapi ini perlu pembuktian di Supabase Storage.
 
@@ -101,3 +101,48 @@ Temuan tambahan yang harus masuk ke desain migration granular:
 - Schema dan default ACL Supabase-managed (auth/storage/realtime/extensions/graphql) tidak menjadi target revoke migration aplikasi.
 
 Inventaris aplikasi public: 39 tabel, 5 sequence, 55 routine; semua tabel RLS enabled. Rencana A/B tetap dipisah: default ACL objek baru (A), lalu drift routine yang sudah ada (B). Hardening ACL lama yang granular harus didasarkan pada mapping pemakaian dan tidak boleh berupa REVOKE massal.
+
+
+## Draft migration A/B (langkah 2 — persiapan)
+
+Dua draft SQL disimpan pada branch `security/supabase-privilege-hardening`:
+- [Draft A — default privileges](sql-drafts/20261205_harden_public_default_privileges.sql)
+- [Draft B — routine ACL](sql-drafts/20261205_harden_public_routine_acl.sql)
+
+Draft A membatasi default privilege untuk objek baru pada schema public bagi creator `postgres` dan `supabase_admin`, dengan tetap mempertahankan default grant `service_role`. Draft B memperbaiki drift `has_permission(text)` dan mencabut EXECUTE API yang tidak diperlukan dari `rls_auto_enable()` serta `set_updated_at()`. Lima endpoint PPDB/undangan dan dua helper Storage sengaja dipertahankan.
+
+File di atas masih berupa draft dokumentasi, bukan migration yang diterapkan. Nama migration resmi harus dibuat memakai `supabase migration new` di lingkungan CLI project; setelah itu isi draft disalin ke file timestamp yang dihasilkan. Sebelum dinyatakan siap, wajib diuji pada database restore lokal, termasuk effective default ACL untuk objek baru yang dibuat sebagai kedua creator role, event trigger, dan trigger `set_updated_at`.
+
+
+## Catatan penting migration A — cakupan default EXECUTE PUBLIC
+
+PostgreSQL memberi EXECUTE kepada PUBLIC secara global sebagai default untuk function. REVOKE pada default privileges tingkat schema tidak dapat membatalkan grant global tersebut. Karena itu migration A mencabut default EXECUTE PUBLIC secara global untuk creator role `postgres` dan `supabase_admin`, lalu mencabut grant khusus anon/authenticated pada schema public.
+
+Dampak ini hanya untuk function baru yang dibuat oleh kedua creator role setelah migration; function yang sudah ada tidak berubah. Namun cakupan creator-role-wide dapat memengaruhi function baru di schema lain apabila kelak dibuat oleh kedua role tersebut. Sebelum merge, audit dan uji harus memastikan migration Supabase/platform yang membuat function di schema non-public tidak bergantung pada default EXECUTE PUBLIC. Jangan menganggap migration A sepenuhnya terbatas ke schema public.
+
+
+### Validasi dampak default EXECUTE lintas schema
+
+Katalog production menunjukkan routine non-public yang dimiliki creator role:
+- `extensions`: postgres 49 routine (48 EXECUTE PUBLIC), supabase_admin 41 (41 EXECUTE PUBLIC).
+- `graphql_public`: supabase_admin 1 routine (EXECUTE PUBLIC).
+- `pgbouncer`: supabase_admin 1 routine (tidak EXECUTE PUBLIC).
+- `vault`: supabase_admin 5 routine (tidak EXECUTE PUBLIC).
+
+Karena migration A harus mencabut global default EXECUTE PUBLIC untuk menutup default RPC di public, migration juga secara eksplisit mengembalikan default EXECUTE PUBLIC pada schema `extensions` untuk kedua creator role dan `graphql_public` untuk `supabase_admin`, mengikuti pola ACL yang ada. Tidak ada perubahan ACL pada function yang sudah ada. Default function di `pgbouncer` dan `vault` tetap tidak diberi PUBLIC. Ini perlu diverifikasi melalui test lokal.
+
+## Tahap C — ACL objek lama (migration disiapkan dan CI lulus)
+
+Migration `20261205160200_harden_legacy_relation_acl.sql` melengkapi A/B:
+- Cabut PostgreSQL 17 `MAINTAIN` dari 12 tabel public yang terkonfirmasi pada audit.
+- Cabut SELECT/UPDATE/USAGE sequence untuk anon dari lima sequence.
+- Cabut semua privilege sequence authenticated pada tiga sequence server-managed; untuk dua sequence identity yang mendukung INSERT authenticated, pertahankan USAGE saja.
+- Tidak mengubah grant service_role.
+
+Assertion test mencakup privilege minimal untuk anon/authenticated, pelestarian grant service_role, dan tidak adanya MAINTAIN pada 12 tabel. PostgreSQL 17 ephemeral CI run #554 lulus untuk migration A/B/C, regression database, concurrency tests, lint, typecheck, unit tests, dan build.
+
+Batas validasi: CI bukan full restore production dan belum menguji request HTTP/PostgREST/Storage terhadap hosted Supabase. Jangan merge atau menerapkan migration ke production sebelum review akhir, backup/rollback plan, smoke test hosted, dan persetujuan eksplisit.
+
+Rollback validation:
+- Manual rollback draft `docs/sql-drafts/20261205_harden_public_acl_rollback.sql` is exercised in CI against disposable PostgreSQL 17. CI checks restoration of the audited pre-hardening relation/routine/default ACL state, then reapplies A/B/C and reruns hardening assertions.
+- GitHub Actions run #574 passed both database-tests and application checks (lint, typecheck, unit tests, build). This validates the rollback SQL against the test fixture, not against hosted production.

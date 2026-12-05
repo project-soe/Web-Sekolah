@@ -143,3 +143,11 @@ Default ACL lain ditemukan pada schema yang dikelola platform, termasuk auth, st
 ## Kesimpulan
 
 Audit katalog ACL objek aplikasi public telah dilakukan secara read-only dan menghasilkan inventaris relation, sequence, routine, column ACL, schema privileges, serta default ACL. Tidak ada perubahan production. Temuan paling nyata adalah grant sequence yang terlalu luas, drift EXECUTE `has_permission`, EXECUTE publik pada dua fungsi trigger/event, dan default ACL yang membuka grant otomatis untuk objek baru.
+
+## Tindak lanjut ACL lama — migration C dan validasi CI (2026-12-05)
+
+- Mapping sequence berdasarkan dependency identity dan hak INSERT tabel menunjukkan hanya `student_class_history_id_seq` dan `student_status_history_id_seq` yang memerlukan USAGE untuk authenticated. Tiga sequence lain server-managed: `admission_application_number_seq` dipakai SECURITY DEFINER RPC PPDB; `admission_status_events_id_seq` dan `attendance_entry_history_id_seq` dipakai jalur server/trigger.
+- Migration C mencabut semua privilege anon dari kelima sequence; authenticated kehilangan semua privilege pada tiga sequence server-managed dan hanya USAGE pada dua identity sequence yang diperlukan. SELECT/UPDATE tidak dipertahankan. Grant service_role tidak diubah.
+- Migration C juga mencabut MAINTAIN authenticated dari 12 tabel yang teridentifikasi pada audit live.
+- CI PostgreSQL 17 ephemeral run #554 (commit `126227d8f3822980515e66f74c028d2793e79b2f`) lulus: database-tests (migration A/B/C, assertion ACL, regression, dua concurrency test), lint, typecheck, unit test, dan build.
+- CI memakai fixture Supabase-compatible, bukan full restore production atau HTTP/PostgREST/Storage hosted. Production tetap belum diubah.
