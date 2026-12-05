@@ -4,9 +4,12 @@
 create role anon nologin;
 create role authenticated nologin;
 create role service_role nologin bypassrls;
+create role supabase_admin nologin;
 
 create schema auth;
 create schema extensions;
+create schema graphql_public;
+grant create on schema public to supabase_admin;
 create extension pg_trgm with schema extensions;
 create extension pgcrypto with schema extensions;
 
@@ -140,3 +143,32 @@ as $$
   end;
 $$;
 grant execute on function storage.foldername(text) to authenticated;
+
+-- Simulate the platform event trigger that enforces RLS on new public tables.
+-- It is fixture-only because the hosted Supabase platform owns this trigger.
+create or replace function public.rls_auto_enable()
+returns event_trigger
+language plpgsql
+security definer
+set search_path = pg_catalog
+as $$
+declare
+  cmd record;
+  tbl name;
+begin
+  for cmd in
+    select * from pg_event_trigger_ddl_commands()
+    where command_tag in ('CREATE TABLE', 'CREATE TABLE AS', 'SELECT INTO')
+      and object_type in ('table', 'partitioned table')
+  loop
+    if cmd.schema_name = 'public' then
+      select c.relname into tbl from pg_catalog.pg_class c where c.oid = cmd.objid;
+      execute format('alter table if exists %I.%I enable row level security', cmd.schema_name, tbl);
+    end if;
+  end loop;
+end;
+$$;
+create event trigger ensure_rls
+on ddl_command_end
+when tag in ('CREATE TABLE', 'CREATE TABLE AS', 'SELECT INTO')
+execute function public.rls_auto_enable();
