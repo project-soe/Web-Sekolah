@@ -1,7 +1,7 @@
 -- MANUAL ROLLBACK ONLY for migrations:
--- 20261205160000_harden_public_default_privileges.sql
--- 20261205160100_harden_public_routine_acl.sql
--- 20261205160200_harden_legacy_relation_acl.sql
+-- 20261205102933_harden_public_default_privileges.sql
+-- 20261205102945_harden_public_routine_acl.sql
+-- 20261205103015_harden_legacy_relation_acl.sql
 --
 -- WARNING: This restores the broader pre-hardening ACL state documented by the
 -- 2026-12-05 production read-only audit. It intentionally reopens direct API
