@@ -3277,3 +3277,11 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 
 - CI run #569 berhasil melewati lint/typecheck/unit test; database rollback assertion menemukan konflik nama variabel PL/pgSQL `grantee` dengan kolom ACL. Assertion rollback diperbaiki dengan nama variabel lokal berawalan `v_` agar referensi katalog tidak ambigu.
 - Perbaikan ini hanya menyentuh skrip tes rollback CI; migration hardening dan production tidak berubah. Menunggu run berikutnya.
+
+### CI final: hardening + rollback + reapply — run #574
+
+- GitHub Actions run #574 pada commit `9b6aa6b51d156afb64ccf6109b25f78b03cf9493` **SUCCESS** untuk kedua job.
+- `database-tests` lulus: migration regression, A/B/C, ACL assertions, rollback manual pada PostgreSQL ephemeral, assertion pemulihan seluruh ACL pra-hardening, re-apply A/B/C, assertion hardening ulang, dan kedua concurrency tests.
+- `check` lulus: frozen install, lint, typecheck, unit tests, dan build.
+- Rollback diuji terhadap default ACL fixture yang kini mencerminkan baseline production: default anon/authenticated grants pada public functions/tables/sequences serta default sequence grants service_role.
+- Hasil ini berlaku untuk PostgreSQL 17 CI terisolasi. Tidak membuktikan full restore production atau HTTP/PostgREST/Storage hosted. Production tetap tidak berubah dan PR #63 belum digabung.
