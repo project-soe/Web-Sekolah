@@ -3358,3 +3358,5 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Ketujuh endpoint PPDB/undangan dan helper Storage yang memang publik tetap dapat dipanggil anon. Dry-run probes telah rollback; tidak ada tabel/function/sequence probe tertinggal.
 - Security Advisor setelah hardening: 7 SECURITY DEFINER callable anon (endpoint PPDB/Storage yang dipertahankan), 37 callable authenticated untuk audit semantik lanjutan, serta leaked-password protection Auth masih nonaktif. Tidak ada konfigurasi Auth yang diubah.
 - PR #66 manajemen keanggotaan admin masih dalam CI; migration membership belum diterapkan dan tidak ada membership/user production yang diubah.
+
+- PR #66 ditutup sebagai superseded karena main menerima update progress produksi setelah branch dibuat. PR #67 dibuat ulang dari `main` terbaru agar tidak divergen dan membawa file feature yang sama dengan CI branch pendahulu #66 run #600 yang lulus. PR #67 menunggu CI ulang.
