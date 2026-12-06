@@ -3421,3 +3421,12 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Perubahan kode, migration, test, dan dokumentasi sudah masuk `main`. Tidak ada deployment aplikasi yang diperlukan karena perubahan ini hanya pada database RPC; migration production sudah diterapkan.
 
 - Koreksi sinkronisasi migration: Supabase migration runner mencatat versi `20261206071449`; nama file di `main` disamakan menjadi `20261206071449_require_student_portal_permission_for_attendance.sql` dan path regression runner ikut diperbarui.
+
+
+## 2026-12-06 — Pemisahan role akun Guru/Siswa dari role Admin (PR)
+
+- Audit uji transaksi menemukan Super Admin dapat menetapkan role `admin_sekolah` kepada akun yang sudah memiliki role `guru`; pemeriksaan lama hanya menolak target dengan role `siswa`.
+- Menyiapkan migration forward-only `20261206130000_prevent_teacher_admin_role_assignment.sql`: RPC `admin_assign_user_role` menolak target yang memiliki role `guru` maupun `siswa`. Pemeriksaan aktor `users:assign_roles`, daftar role admin yang dapat ditetapkan, verifikasi email, locking target, SECURITY DEFINER, empty search_path, serta ACL EXECUTE dipertahankan.
+- Memperluas regression test database untuk memastikan akun Guru dan Siswa tidak dapat menerima role admin; jalur assignment yang sah dan penolakan aktor tanpa permission tetap diuji.
+- Perubahan dibuat di branch `fix/admin-role-separation` dan diajukan melalui PR. Ini **belum di-merge dan belum diterapkan ke Supabase production**; jangan menjalankan migration ini di production sebelum review dan persetujuan eksplisit.
+- CI/database test belum dinyatakan lulus sampai hasil GitHub Actions tersedia.
