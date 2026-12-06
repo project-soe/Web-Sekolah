@@ -8,32 +8,43 @@ INSERT INTO public.roles (slug, name, is_system) VALUES
   ('admin_sekolah', 'Admin Sekolah', true),
   ('editor', 'Editor', true),
   ('operator_ppdb', 'Operator PPDB', true),
-  ('siswa', 'Siswa', true)
+  ('siswa', 'Siswa', true),
+  ('guru', 'Guru', true)
 ON CONFLICT (slug) DO NOTHING;
 
 SELECT set_config('test.role_admin_sekolah_id', (SELECT id::text FROM public.roles WHERE slug='admin_sekolah'), false);
 SELECT set_config('test.role_editor_id', (SELECT id::text FROM public.roles WHERE slug='editor'), false);
 SELECT set_config('test.role_operator_ppdb_id', (SELECT id::text FROM public.roles WHERE slug='operator_ppdb'), false);
 SELECT set_config('test.role_siswa_id', (SELECT id::text FROM public.roles WHERE slug='siswa'), false);
+SELECT set_config('test.role_guru_id', (SELECT id::text FROM public.roles WHERE slug='guru'), false);
 
 INSERT INTO auth.users (id, email, email_confirmed_at) VALUES
   ('71000000-0000-4000-8000-000000000001', 'membership-admin@example.test', now()),
   ('71000000-0000-4000-8000-000000000002', 'membership-target@example.test', now()),
   ('71000000-0000-4000-8000-000000000003', 'membership-unconfirmed@example.test', null),
-  ('71000000-0000-4000-8000-000000000004', 'membership-student@example.test', now())
+  ('71000000-0000-4000-8000-000000000004', 'membership-student@example.test', now()),
+  ('71000000-0000-4000-8000-000000000005', 'membership-teacher@example.test', now())
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.users (id, email, full_name, is_active, deleted_at) VALUES
   ('71000000-0000-4000-8000-000000000001', 'membership-admin@example.test', 'Admin Penguji', true, null),
   ('71000000-0000-4000-8000-000000000002', 'membership-target@example.test', 'Target Admin', false, null),
   ('71000000-0000-4000-8000-000000000003', 'membership-unconfirmed@example.test', 'Email Belum Verifikasi', false, null),
-  ('71000000-0000-4000-8000-000000000004', 'membership-student@example.test', 'Akun Siswa', true, null)
+  ('71000000-0000-4000-8000-000000000004', 'membership-student@example.test', 'Akun Siswa', true, null),
+  ('71000000-0000-4000-8000-000000000005', 'membership-teacher@example.test', 'Akun Guru', true, null)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.user_roles (user_id, role_id)
 VALUES (
   '71000000-0000-4000-8000-000000000004',
   current_setting('test.role_siswa_id')::uuid
+)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO public.user_roles (user_id, role_id)
+VALUES (
+  '71000000-0000-4000-8000-000000000005',
+  current_setting('test.role_guru_id')::uuid
 )
 ON CONFLICT DO NOTHING;
 
@@ -104,6 +115,19 @@ BEGIN
   v_failed := false;
   BEGIN
     PERFORM public.admin_assign_user_role(
+      '71000000-0000-4000-8000-000000000005',
+      current_setting('test.role_admin_sekolah_id')::uuid
+    );
+  EXCEPTION WHEN SQLSTATE '42501' THEN
+    v_failed := true;
+  END;
+  IF NOT v_failed THEN
+    RAISE EXCEPTION 'Teacher account was allowed to receive admin membership';
+  END IF;
+
+  v_failed := false;
+  BEGIN
+    PERFORM public.admin_assign_user_role(
       '71000000-0000-4000-8000-000000000002',
       current_setting('test.role_siswa_id')::uuid
     );
@@ -134,6 +158,10 @@ BEGIN
   IF EXISTS (SELECT 1 FROM public.user_roles WHERE user_id='71000000-0000-4000-8000-000000000004'
     AND role_id=current_setting('test.role_admin_sekolah_id')::uuid) THEN
     RAISE EXCEPTION 'Student account unexpectedly received admin role';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.user_roles WHERE user_id='71000000-0000-4000-8000-000000000005'
+    AND role_id=current_setting('test.role_admin_sekolah_id')::uuid) THEN
+    RAISE EXCEPTION 'Teacher account unexpectedly received admin role';
   END IF;
 END;
 $membership_assign_assertions$;
