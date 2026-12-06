@@ -200,3 +200,10 @@ Pindahkan item dari daftar tertunda hanya setelah ada bukti: hasil browser dari 
 - PR #27 (date picker guru) dan PR #45 (mempertahankan filter admin setelah aksi) sudah merged; item kode diperbarui, tetapi browser QA terkait tetap belum diklaim selesai.
 - PR #56 applicant self-service document upload sudah merged; browser QA nyata masih perlu dilakukan.
 - Jangan menandai browser QA selesai hanya karena CI, migration history, atau merge PR sukses. Checklist di atas memisahkan implementasi, penerapan migration, dan verifikasi browser.
+
+
+### Audit keamanan terfokus Supabase production — 2026-12-06
+- [x] Pemeriksaan Security Advisor: tidak ada temuan critical; 7 fungsi anon adalah jalur PPDB/helper Storage yang disengaja dan sudah ditinjau; bucket dokumen PPDB privat, batas file dan tipe MIME sesuai.
+- [ ] Aktifkan Leaked Password Protection melalui Supabase Dashboard → Authentication → Settings.
+- [ ] Review berkala seluruh SECURITY DEFINER authenticated (40 fungsi) dan dokumentasikan alasan grant per kelompok; jangan revoke massal tanpa pengujian regresi.
+- [x] Pastikan tabel internal absensi, undangan guru, upload authorization, rate-limit, dan status event tidak memiliki grant tabel langsung kepada anon/authenticated; akses memakai RPC/policy terkontrol.
