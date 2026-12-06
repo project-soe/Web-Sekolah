@@ -2123,3 +2123,29 @@ ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
 \echo '12. Harden activity log RPC and run permission regression'
 \i supabase/migrations/20261205180000_harden_activity_log_rpc.sql
 \i tests/database/activity_log_security.sql
+
+
+\echo '13. Verify student attendance history requires the active portal permission'
+\i supabase/migrations/20261206134500_require_student_portal_permission_for_attendance.sql
+reset role;
+select set_config('request.jwt.claim.sub','50000000-0000-4000-8000-000000000003',false);
+select set_config('test.permissions','',false);
+set role authenticated;
+do $student_attendance_permission_denied$
+begin
+  if exists (select 1 from public.my_student_attendance()) then
+    raise exception 'Student without student_portal:view unexpectedly read attendance history';
+  end if;
+end;
+$student_attendance_permission_denied$;
+reset role;
+select set_config('test.permissions','student_portal:view',false);
+set role authenticated;
+do $student_attendance_permission_allowed$
+begin
+  if (select count(*) from public.my_student_attendance()) < 2 then
+    raise exception 'Student with student_portal:view did not receive the linked attendance history';
+  end if;
+end;
+$student_attendance_permission_allowed$;
+reset role;
