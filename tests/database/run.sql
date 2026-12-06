@@ -2126,7 +2126,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
 
 
 \echo '13. Verify student attendance history requires the active portal permission'
-\i supabase/migrations/20261206134500_require_student_portal_permission_for_attendance.sql
+\i supabase/migrations/20261206071449_require_student_portal_permission_for_attendance.sql
 reset role;
 select set_config('request.jwt.claim.sub','50000000-0000-4000-8000-000000000003',false);
 select set_config('test.permissions','',false);
