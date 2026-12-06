@@ -3401,3 +3401,11 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 
 - GitHub Actions push ke main setelah PR #69 (run #613) lulus seluruhnya: database-tests, lint, typecheck, unit, build. Source code, migrations A/B/C/D/E, dan regression runner sinkron.
 - Dari sisi Supabase dan CI, fitur `/admin/pengguna` siap untuk browser smoke test. Status deployment Cloudflare Workers belum bisa dibaca melalui koneksi yang tersedia; pemeriksa web eksternal tidak dapat membuka workers.dev, jadi browser test live belum dinyatakan lulus.
+
+
+## 2026-12-06 — Perbaikan akses riwayat absensi Portal Siswa
+
+- Audit SECURITY DEFINER menemukan public.my_student_attendance() hanya mengikat data ke student_portal_accounts.user_id = auth.uid(), tetapi belum memeriksa permission student_portal:view seperti RPC my_student_portal_profile().
+- Menambahkan migration 20261206134500_require_student_portal_permission_for_attendance.sql: hasil riwayat absensi kini mensyaratkan public.has_permission('student_portal:view') selain ikatan akun-ke-siswa. Fungsi tetap STABLE SECURITY DEFINER, search_path = kosong, dan tidak mengubah grant EXECUTE yang sudah ada.
+- Menambahkan regression test pada tests/database/run.sql: akun siswa tertaut tanpa permission harus menerima 0 baris; akun yang sama dengan permission harus tetap menerima riwayat absensi final.
+- Perubahan berada di branch fix/student-attendance-permission; belum di-merge dan belum diterapkan ke Supabase production. Hasil CI dan verifikasi production dicatat setelah tahap tersebut selesai.
