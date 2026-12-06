@@ -3462,3 +3462,13 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Menyelaraskan status migration production untuk teacher invitations (`20261124360000`), student archive (`20261127320000`), daily attendance (`20261127330000`), dan applicant document upload (`20261129160000`) berdasarkan pembacaan langsung `supabase_migrations.schema_migrations`.
 - Browser QA untuk alur PPDB, undangan guru edge-case, lifecycle siswa, absensi guru/admin/siswa, rekap, dan ekspor CSV tetap terbuka. Merge/CI/migration history tidak dipakai sebagai pengganti browser QA.
 - Perubahan dokumentasi dibuat pada branch `docs/sync-deferred-work-status`; tidak ada perubahan kode aplikasi atau Supabase production.
+
+
+## 2026-12-06 — Audit keamanan terfokus Supabase production
+
+- Security Advisor terbaru: 0 temuan critical; 7 fungsi SECURITY DEFINER dapat dipanggil anon dan 40 fungsi dapat dipanggil authenticated. Tujuh fungsi anon yang ditandai adalah jalur PPDB publik/tracking/unggah dokumen dan helper Storage yang memang diperlukan oleh policy. Review definisi menunjukkan token tracking SHA-256 diverifikasi sebelum unggah/finalisasi; object path ber-UUID, otorisasi sekali pakai dan kedaluwarsa, batas file 2 MiB serta MIME dibatasi. Bucket `admission-docs` terkonfirmasi private.
+- Fungsi attendance, arsip siswa, dan helper RPC yang ditinjau menggunakan `SECURITY DEFINER SET search_path TO ''`; akses anon ditolak untuk endpoint guru/siswa/admin yang ditinjau. Tabel attendance dan tabel internal invitation/upload/rate-limit/status-events tidak memberi grant tabel langsung kepada anon/authenticated; akses dilakukan melalui RPC terkontrol.
+- Bucket: `admission-docs` private (2 MiB, PDF/JPEG/PNG/WEBP); `media` public (3 MiB); `public-docs` public (10 MiB, PDF). Tidak ada perubahan konfigurasi bucket.
+- Satu warning Auth tetap terbuka: Leaked Password Protection nonaktif. Tool konektor yang tersedia tidak menyediakan perubahan konfigurasi Auth; perlu diaktifkan lewat Dashboard Supabase → Authentication → Settings.
+- 40 fungsi SECURITY DEFINER untuk authenticated tetap perlu review berkala per fungsi/permission; warning linter bukan bukti kerentanan otomatis. Jangan mencabut grant massal karena akan memutus RPC yang memang dipakai aplikasi.
+- Pemeriksaan bersifat read-only. Tidak ada perubahan database, Auth, Storage, data, maupun deployment.
