@@ -207,3 +207,10 @@ Pindahkan item dari daftar tertunda hanya setelah ada bukti: hasil browser dari 
 - [ ] Aktifkan Leaked Password Protection melalui Supabase Dashboard → Authentication → Settings.
 - [ ] Review berkala seluruh SECURITY DEFINER authenticated (40 fungsi) dan dokumentasikan alasan grant per kelompok; jangan revoke massal tanpa pengujian regresi.
 - [x] Pastikan tabel internal absensi, undangan guru, upload authorization, rate-limit, dan status event tidak memiliki grant tabel langsung kepada anon/authenticated; akses memakai RPC/policy terkontrol.
+
+
+### Audit ulang PR #2 — 2026-12-06
+- PR #2 feat/student-attendance ditutup karena draft branch sudah 490 commit tertinggal dari main, tidak mergeable, dan migrasi lamanya menduplikasi/mendefinisikan ulang tabel absensi yang sudah ada di production.
+- Production sudah memakai attendance_sessions (status draft/submitted/locked), attendance_entries, dan attendance_entry_history melalui migration 20261127330000_student_daily_attendance.
+- Jangan menerapkan migration lama 20261124370000_student_attendance.sql: ia mendefinisikan struktur attendance_sessions berbeda serta tabel attendance_records/attendance_change_logs yang tidak sesuai schema aktif.
+- Kebutuhan kalender pendidikan yang dikelola admin tetap menjadi pekerjaan tertunda. Implementasi berikutnya harus menambah kalender secara kompatibel di atas schema absensi yang sudah ada, dengan regression test database dan browser QA; jangan mengulang tabel/fungsi fondasi.
