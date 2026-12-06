@@ -3430,3 +3430,13 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Memperluas regression test database untuk memastikan akun Guru dan Siswa tidak dapat menerima role admin; jalur assignment yang sah dan penolakan aktor tanpa permission tetap diuji.
 - Perubahan dibuat di branch `fix/admin-role-separation` dan diajukan melalui [PR #72](https://github.com/project-soe/Web-Sekolah/pull/72). Ini **belum di-merge dan belum diterapkan ke Supabase production**; jangan menjalankan migration ini di production sebelum review dan persetujuan eksplisit.
 - GitHub Actions CI run #626 pada commit awal PR lulus: `database-tests` dan job `check` (install, lint, typecheck, unit tests, build) sukses; Cloudflare Workers preview build juga sukses. PR tetap terbuka untuk review.
+
+
+### Status akhir — PR #72 merged dan migration role separation aktif di production
+
+- Dengan persetujuan eksplisit user, PR #72 di-merge menggunakan squash ke `main` pada commit `e814ae56837319b8b1f7e658bd34f26097691cff`.
+- Migration `prevent_teacher_admin_role_assignment` berhasil diterapkan ke Supabase production project `nofznzznzjsvnkrmzpwx`. Migration runner mencatat versi aktual `20261206094129` (runner menghasilkan timestamp sendiri); file sumber di repository tetap bernama `20261206130000_prevent_teacher_admin_role_assignment.sql`. Keduanya merujuk migration yang sama.
+- Verifikasi SQL pascapenerapan: definisi `admin_assign_user_role(uuid,uuid)` memuat guard `r.slug IN ('siswa','guru')`; fungsi tetap SECURITY DEFINER dan `search_path = ''`; EXECUTE anon=false dan authenticated=true; migration tercatat di `supabase_migrations.schema_migrations`.
+- Regression test database untuk target Guru dan Siswa lulus pada PR CI #628 dan pada database-tests push ke main run #629. Run #629 saat pencatatan ini: database-tests SUCCESS; lint dan typecheck SUCCESS; unit tests sedang berjalan, build menunggu.
+- Security Advisor pascapenerapan masih memuat temuan umum yang sudah ada: 8 tabel RLS tanpa policy (tabel internal), 7 SECURITY DEFINER callable anon untuk endpoint PPDB/Storage yang dipertahankan, 40 callable authenticated, serta Auth leaked-password protection belum aktif. Fungsi `admin_assign_user_role` tidak callable oleh anon; warning authenticated pada RPC ini sesuai ACL authenticated yang dipertahankan dan permission check internal. Temuan advisor lain tidak diubah dalam pekerjaan ini.
+- Tidak ada data user/role yang dimodifikasi, tidak ada akun uji yang dibuat, dan tidak ada konfigurasi Auth/Storage yang diubah.
