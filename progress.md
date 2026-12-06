@@ -3406,7 +3406,7 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 ## 2026-12-06 — Perbaikan akses riwayat absensi Portal Siswa
 
 - Audit SECURITY DEFINER menemukan public.my_student_attendance() hanya mengikat data ke student_portal_accounts.user_id = auth.uid(), tetapi belum memeriksa permission student_portal:view seperti RPC my_student_portal_profile().
-- Menambahkan migration 20261206134500_require_student_portal_permission_for_attendance.sql: hasil riwayat absensi kini mensyaratkan public.has_permission('student_portal:view') selain ikatan akun-ke-siswa. Fungsi tetap STABLE SECURITY DEFINER, search_path = kosong, dan tidak mengubah grant EXECUTE yang sudah ada.
+- Menambahkan migration 20261206071449_require_student_portal_permission_for_attendance.sql: hasil riwayat absensi kini mensyaratkan public.has_permission('student_portal:view') selain ikatan akun-ke-siswa. Fungsi tetap STABLE SECURITY DEFINER, search_path = kosong, dan tidak mengubah grant EXECUTE yang sudah ada.
 - Menambahkan regression test pada tests/database/run.sql: akun siswa tertaut tanpa permission harus menerima 0 baris; akun yang sama dengan permission harus tetap menerima riwayat absensi final.
 - Perubahan berada di branch fix/student-attendance-permission; belum di-merge dan belum diterapkan ke Supabase production. Hasil CI dan verifikasi production dicatat setelah tahap tersebut selesai.
 
@@ -3419,3 +3419,5 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Verifikasi katalog production: owner `postgres`, SECURITY DEFINER tetap aktif, `search_path` tetap kosong, EXECUTE authenticated tetap tersedia, anon tidak dapat EXECUTE, dan definisi fungsi memuat pemeriksaan permission.
 - Smoke test SQL production dalam transaksi `ROLLBACK` memakai role authenticated tanpa permission menghasilkan 0 baris. Tidak ada data siswa yang diubah.
 - Perubahan kode, migration, test, dan dokumentasi sudah masuk `main`. Tidak ada deployment aplikasi yang diperlukan karena perubahan ini hanya pada database RPC; migration production sudah diterapkan.
+
+- Koreksi sinkronisasi migration: Supabase migration runner mencatat versi `20261206071449`; nama file di `main` disamakan menjadi `20261206071449_require_student_portal_permission_for_attendance.sql` dan path regression runner ikut diperbarui.
