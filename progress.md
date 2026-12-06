@@ -3454,3 +3454,11 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Security Advisor saat ini masih menampilkan warning Auth `auth_leaked_password_protection`: perlindungan password bocor belum aktif. Fitur ini adalah konfigurasi Supabase Auth (bukan SQL migration) dan koneksi tool yang tersedia tidak menyediakan aksi untuk mengubah konfigurasi Auth. Tidak ada perubahan Auth dilakukan; perlu diaktifkan melalui Supabase Dashboard → Authentication → Settings → Password Security → Leaked Password Protection. Mengaktifkannya dapat menolak password baru yang terdeteksi bocor saat pendaftaran/perubahan password; tidak otomatis mereset password akun lama.
 - Hasil Security Advisor tersisa: 7 anon SECURITY DEFINER (expected public PPDB/Storage), 40 authenticated SECURITY DEFINER (RPC permission-gated/helper), dan 1 leaked-password protection disabled. Temuan 8 RLS-no-policy adalah INFO dan seluruh tabel terbukti tidak punya grant API langsung. Tidak ada migration tambahan diterapkan karena tidak ditemukan drift ACL baru atau kebutuhan perubahan schema.
 - Tidak ada data siswa/guru/pengguna yang diubah, tidak ada akun uji dibuat, dan tidak ada deployment aplikasi dilakukan dalam audit ini.
+
+
+## 2026-12-06 — Sinkronisasi daftar pekerjaan tertunda
+
+- Memperbarui `docs/known-issues-and-deferred.md` agar tidak lagi menyatakan PR #27, #45, dan #56 masih berjalan; ketiganya sudah merged.
+- Menyelaraskan status migration production untuk teacher invitations (`20261124360000`), student archive (`20261127320000`), daily attendance (`20261127330000`), dan applicant document upload (`20261129160000`) berdasarkan pembacaan langsung `supabase_migrations.schema_migrations`.
+- Browser QA untuk alur PPDB, undangan guru edge-case, lifecycle siswa, absensi guru/admin/siswa, rekap, dan ekspor CSV tetap terbuka. Merge/CI/migration history tidak dipakai sebagai pengganti browser QA.
+- Perubahan dokumentasi dibuat pada branch `docs/sync-deferred-work-status`; tidak ada perubahan kode aplikasi atau Supabase production.
