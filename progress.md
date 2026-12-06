@@ -3472,3 +3472,14 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Satu warning Auth tetap terbuka: Leaked Password Protection nonaktif. Tool konektor yang tersedia tidak menyediakan perubahan konfigurasi Auth; perlu diaktifkan lewat Dashboard Supabase → Authentication → Settings.
 - 40 fungsi SECURITY DEFINER untuk authenticated tetap perlu review berkala per fungsi/permission; warning linter bukan bukti kerentanan otomatis. Jangan mencabut grant massal karena akan memutus RPC yang memang dipakai aplikasi.
 - Pemeriksaan bersifat read-only. Tidak ada perubahan database, Auth, Storage, data, maupun deployment.
+
+
+## 2026-12-06 — Audit ulang PR absensi lama dan skema production
+
+- Pemeriksaan GitHub menunjukkan PR #2 feat/student-attendance masih draft, 10 commit di depan tetapi 490 commit di belakang main, dan status mergeable=false. CI #324 sukses pada commit branch, tetapi keberhasilan CI tidak mengatasi konflik/ketidakcocokan terhadap schema saat ini.
+- Pemeriksaan Supabase production mengonfirmasi migration 20261127330000_student_daily_attendance sudah diterapkan. Schema aktif memakai attendance_sessions dengan status draft/submitted/locked, attendance_entries, dan attendance_entry_history.
+- Migration lama PR #2 20261124370000_student_attendance.sql mencoba membuat ulang attendance_sessions dengan struktur/status berbeda dan menambahkan tabel attendance_records/attendance_change_logs. Migration tersebut tidak kompatibel untuk diterapkan langsung pada production dan tidak boleh di-merge/apply apa adanya.
+- PR #2 ditutup sebagai implementasi lama yang tidak kompatibel; kebutuhan kalender pendidikan tetap dipertahankan sebagai backlog. Implementasi lanjutan harus berupa migration aditif terhadap schema absensi production saat ini, bukan mengulang fondasi tabel.
+- Audit read-only Supabase: 39/39 tabel public RLS aktif; 99 policy; 58 fungsi; delapan tabel internal tanpa policy tidak memberi SELECT/INSERT/UPDATE/DELETE langsung kepada anon maupun authenticated. has_permission(text) menolak EXECUTE anon; rls_auto_enable() hanya dapat dieksekusi service_role. Tidak ada temuan critical dari Security Advisor.
+- Warning tersisa: Auth Leaked Password Protection belum aktif; 7 fungsi SECURITY DEFINER dapat dipanggil anon (endpoint PPDB dan helper Storage yang sudah ditinjau), 40 fungsi dapat dipanggil authenticated dan harus direview per fungsi—bukan dicabut massal. Advisor juga melaporkan 36 foreign key tanpa indeks leading; perlu prioritas berdasarkan pola query dan beban sebelum menambah indeks.
+- PR #73 dan PR #74 lulus CI pada head masing-masing saat audit. Tidak ada perubahan pada Supabase production, Auth, Storage, ACL, data, atau deployment production.
