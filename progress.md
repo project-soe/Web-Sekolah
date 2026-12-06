@@ -3409,3 +3409,13 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Menambahkan migration 20261206134500_require_student_portal_permission_for_attendance.sql: hasil riwayat absensi kini mensyaratkan public.has_permission('student_portal:view') selain ikatan akun-ke-siswa. Fungsi tetap STABLE SECURITY DEFINER, search_path = kosong, dan tidak mengubah grant EXECUTE yang sudah ada.
 - Menambahkan regression test pada tests/database/run.sql: akun siswa tertaut tanpa permission harus menerima 0 baris; akun yang sama dengan permission harus tetap menerima riwayat absensi final.
 - Perubahan berada di branch fix/student-attendance-permission; belum di-merge dan belum diterapkan ke Supabase production. Hasil CI dan verifikasi production dicatat setelah tahap tersebut selesai.
+
+
+### PR #71 merged — hardening riwayat absensi Portal Siswa
+
+- PR #71 `fix(db): require student portal permission for attendance history` merged ke `main` pada commit `b25f8bcbea659c95df6fc2db2242721f65916754`.
+- GitHub Actions run #619 lulus seluruhnya: database-tests (termasuk regression tanpa permission dan dengan permission), lint, typecheck, unit tests, dan build.
+- Migration `require_student_portal_permission_for_attendance` diterapkan ke Supabase production melalui migration runner. Fungsi `my_student_attendance()` sekarang mensyaratkan `public.has_permission('student_portal:view')` dan tetap membatasi data ke `student_portal_accounts.user_id = auth.uid()`.
+- Verifikasi katalog production: owner `postgres`, SECURITY DEFINER tetap aktif, `search_path` tetap kosong, EXECUTE authenticated tetap tersedia, anon tidak dapat EXECUTE, dan definisi fungsi memuat pemeriksaan permission.
+- Smoke test SQL production dalam transaksi `ROLLBACK` memakai role authenticated tanpa permission menghasilkan 0 baris. Tidak ada data siswa yang diubah.
+- Perubahan kode, migration, test, dan dokumentasi sudah masuk `main`. Tidak ada deployment aplikasi yang diperlukan karena perubahan ini hanya pada database RPC; migration production sudah diterapkan.
