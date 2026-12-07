@@ -3,10 +3,6 @@
 
 BEGIN;
 
-INSERT INTO public.roles (slug, name, is_system)
-VALUES ('admin_sekolah', 'Admin Sekolah', true)
-ON CONFLICT (slug) DO NOTHING;
-
 INSERT INTO public.permissions (code, module, action)
 VALUES
   ('teachers:publish', 'teachers', 'publish'),
@@ -59,4 +55,4 @@ BEGIN
 END;
 $admin_school_publication_scope$;
 
-ROLLBACK;
+ROLLBACK;ROLLBACK;
