@@ -8,6 +8,7 @@
 - Migration telah diterapkan ke Supabase production dan tercatat sebagai versi `20261207010535`. Verifikasi JWT akun `salsasofi412@gmail.com` menunjukkan `departments:view/create/update/publish/delete=true`, sedangkan `users:assign_roles=false` dan `backup:run=false`.
 - Production RLS smoke test memakai JWT akun tersebut berhasil membuat draft lalu mengubahnya menjadi `is_published=true` dalam transaksi yang diakhiri ROLLBACK; tidak ada jurusan uji yang tertinggal dan data jurusan asli tidak diubah.
 - PR #77 dibuat dari branch `fix/admin-school-department-publication`; CI sedang berjalan saat pembaruan ini.
+- CI database-tests pertama menemukan kekurangan fixture lokal (bootstrap tidak membuat role sistem `admin_sekolah` maupun permission `departments:publish`); ini bukan kegagalan migration production. Memperbaiki runner agar menyiapkan role/permission minimum sebelum menguji migration, lalu menjalankan ulang CI.
 - Tidak mengubah status publikasi jurusan production, gambar, atau konten sekolah tanpa tindakan eksplisit dari Admin Sekolah.
 
 ## 2026-12-07 — Perbaiki akses Pengaturan untuk Admin Sekolah
