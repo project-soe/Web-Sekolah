@@ -2130,6 +2130,23 @@ ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
 \echo '14. Verify admin sekolah can access website settings'
 \i tests/database/admin_school_settings_permissions.sql
 
+\echo 'Seed the minimal Admin Sekolah role and department publication permission for the isolated fixture'
+INSERT INTO public.roles (slug,name,is_system)
+VALUES ('admin_sekolah','Admin Sekolah',true)
+ON CONFLICT (slug) DO NOTHING;
+INSERT INTO public.permissions (code,module,action)
+VALUES
+ ('departments:publish','departments','publish'),
+ ('teachers:publish','teachers','publish'),
+ ('facilities:publish','facilities','publish')
+ON CONFLICT (code) DO NOTHING;
+\echo '15. Verify Admin Sekolah department publication permission'
+\i supabase/migrations/20261207150000_grant_admin_school_department_publication.sql
+\i tests/database/admin_school_department_publication.sql
+
+\echo '16. Verify Admin Sekolah teacher and facility publication permissions'
+\i tests/database/admin_school_teacher_facility_publication.sql
+
 \echo '13. Verify student attendance history requires the active portal permission'
 \i supabase/migrations/20261206071449_require_student_portal_permission_for_attendance.sql
 reset role;
