@@ -27,6 +27,7 @@ const implementedRoutes = new Set([
 ]);
 
 const permissionByHref: Record<string, string> = {
+  "/admin/pengaturan": "settings:update",
   "/admin/identitas": "school:update",
   "/admin/profil": "school:update",
   "/admin/guru": "teachers:view",
