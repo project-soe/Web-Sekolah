@@ -112,18 +112,12 @@ BEGIN
     RAISE EXCEPTION 'Student account was allowed to receive admin membership';
   END IF;
 
-  v_failed := false;
-  BEGIN
-    PERFORM public.admin_assign_user_role(
-      '71000000-0000-4000-8000-000000000005',
-      current_setting('test.role_admin_sekolah_id')::uuid
-    );
-  EXCEPTION WHEN SQLSTATE '42501' THEN
-    v_failed := true;
-  END;
-  IF NOT v_failed THEN
-    RAISE EXCEPTION 'Teacher account was allowed to receive admin membership';
-  END IF;
+  -- A teacher may hold an additional administrative role without losing
+  -- the dedicated teacher identity used by the teacher portal.
+  PERFORM public.admin_assign_user_role(
+    '71000000-0000-4000-8000-000000000005',
+    current_setting('test.role_admin_sekolah_id')::uuid
+  );
 
   v_failed := false;
   BEGIN
@@ -159,9 +153,13 @@ BEGIN
     AND role_id=current_setting('test.role_admin_sekolah_id')::uuid) THEN
     RAISE EXCEPTION 'Student account unexpectedly received admin role';
   END IF;
-  IF EXISTS (SELECT 1 FROM public.user_roles WHERE user_id='71000000-0000-4000-8000-000000000005'
+  IF NOT EXISTS (SELECT 1 FROM public.user_roles WHERE user_id='71000000-0000-4000-8000-000000000005'
     AND role_id=current_setting('test.role_admin_sekolah_id')::uuid) THEN
-    RAISE EXCEPTION 'Teacher account unexpectedly received admin role';
+    RAISE EXCEPTION 'Teacher account did not receive the requested additional admin role';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.user_roles WHERE user_id='71000000-0000-4000-8000-000000000005'
+    AND role_id=current_setting('test.role_guru_id')::uuid) THEN
+    RAISE EXCEPTION 'Teacher identity role was removed while adding admin membership';
   END IF;
 END;
 $membership_assign_assertions$;
