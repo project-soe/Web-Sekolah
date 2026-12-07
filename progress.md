@@ -5,7 +5,9 @@
 - Regression test memverifikasi role Admin Sekolah memiliki permission khusus tersebut, draft dapat dibuat, publikasi tanpa permission ditolak, dan publikasi berhasil setelah permission diberikan.
 - Production saat audit: jurusan `Teknik Kendaraan Bermotor` (`tkr`) masih `is_published=false`; `Teknik Komputer dan Jaringan` (`tkj`) sudah `is_published=true`. Migration memberi kemampuan publish kepada Admin Sekolah; tidak otomatis mempublikasikan data jurusan yang ada.
 - Public page membaca `departments` dengan filter `is_published=true`; RLS anon juga hanya mengizinkan row terbit. Setelah status diubah melalui editor, halaman `/jurusan` memiliki ISR 300 detik.
-- Perubahan kode dan regression test disiapkan pada branch `fix/admin-school-department-publication`. Status CI/PR dan hasil penerapan production akan dicatat setelah verifikasi.
+- Migration telah diterapkan ke Supabase production dan tercatat sebagai versi `20261207010535`. Verifikasi JWT akun `salsasofi412@gmail.com` menunjukkan `departments:view/create/update/publish/delete=true`, sedangkan `users:assign_roles=false` dan `backup:run=false`.
+- Production RLS smoke test memakai JWT akun tersebut berhasil membuat draft lalu mengubahnya menjadi `is_published=true` dalam transaksi yang diakhiri ROLLBACK; tidak ada jurusan uji yang tertinggal dan data jurusan asli tidak diubah.
+- PR #77 dibuat dari branch `fix/admin-school-department-publication`; CI sedang berjalan saat pembaruan ini.
 - Tidak mengubah status publikasi jurusan production, gambar, atau konten sekolah tanpa tindakan eksplisit dari Admin Sekolah.
 
 ## 2026-12-07 — Perbaiki akses Pengaturan untuk Admin Sekolah
