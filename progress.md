@@ -1,3 +1,12 @@
+## 2026-12-07 — Izinkan akun Guru memiliki role admin tambahan
+
+- Temuan production: RPC `admin_assign_user_role` menolak akun dengan role `guru` maupun `siswa`, padahal kebutuhan operasional mengizinkan Guru yang ditunjuk memegang role admin tambahan. Akun Siswa tetap harus dikecualikan.
+- Menyiapkan migration forward-only `20261207130000_allow_teacher_admin_membership.sql`: hanya guard `siswa` yang dipertahankan; akun Guru dapat diberi `admin_sekolah`, `editor`, atau `operator_ppdb` oleh actor dengan permission `users:assign_roles`. Verifikasi email, akun tidak terhapus, row lock, SECURITY DEFINER, empty search_path, daftar role yang diizinkan, dan ACL RPC tidak diubah. Assignment tidak mengaktifkan akun.
+- Memperbarui regression test agar membuktikan akun Guru memperoleh role admin tambahan sekaligus tetap memiliki role `guru`; akun Siswa tetap ditolak. Test runner menerapkan migration baru setelah migration role-separation lama untuk menguji upgrade path nyata.
+- Memperjelas petunjuk halaman `/admin/pengguna`: role dasar Guru tetap berasal dari undangan Guru, tetapi role admin tambahan dapat diberikan oleh Super Admin.
+- Perubahan dibuat pada branch `fix/allow-teacher-admin-membership`; PR dan hasil CI dicatat setelah dibuat. Production migration belum diterapkan pada saat pencatatan awal.
+- Tidak mengubah membership akun production, Auth, Storage, atau konfigurasi deployment dalam perubahan kode ini.
+
 ## 2026-12-04 — Rencana hardening privilege Supabase (belum diterapkan)
 
 - Menambahkan rancangan `docs/supabase-privilege-hardening-plan.md` berdasarkan audit katalog production read-only dan migration source.
