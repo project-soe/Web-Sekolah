@@ -1,3 +1,5 @@
+- PR #77 `fix(rbac): allow school admins to publish school content` merged ke `main` pada commit `6df977e3c6ffa82b5ee9977d44d22992bc028a48`. CI #661 sukses penuh: database-tests (termasuk concurrent academic-year/class-capacity tests), lint, typecheck, unit tests, dan build.
+- Production migration publikasi jurusan (`20261207010535`) serta guru/fasilitas (`20261207015711`) sudah tercatat di Supabase. RLS smoke test untuk guru dan fasilitas sukses dalam transaksi ROLLBACK. UI sudah memakai permission yang kini aktif; deployment Cloudflare push-to-main tetap perlu diverifikasi terpisah.
 ## 2026-12-07 — Audit kewenangan Admin Sekolah untuk konten sekolah
 
 - Audit seluruh role permission production terhadap modul yang memang ditetapkan untuk Admin Sekolah pada migration RBAC dasar: seluruh CRUD untuk `school`, `teachers`, `students`, `alumni`, `departments`, `classes`, `subjects`, `facilities`, `social`, `homepage`, dan `messages` sudah terpasang; `settings:view/update`, pengelolaan undangan akun Guru, serta permission absensi juga tersedia.
