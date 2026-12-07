@@ -6,7 +6,7 @@
 - [ ] Browser QA alur pelacakan status setelah preview deployment.
 - [x] PR #51 menambahkan unggah dokumen privat oleh petugas berizin, validasi signature file PDF/JPG/PNG/WEBP (maks. 2 MB), metadata ber-RLS, serta signed URL 60 detik. CI #491 hijau dan PR merged (dikonfirmasi pengguna).
 - [x] PR #52 menambahkan penghapusan dokumen dengan permission khusus; pengguna mengonfirmasi CI hijau dan PR merged. Browser QA tetap menunggu.
-- [ ] PR #56 menambahkan unggah dokumen oleh pendaftar saat formulir dan melalui pelacakan, dengan token 256-bit, otorisasi path Storage acak sekali pakai, file privat, validasi signature server, serta batas jumlah/ukuran. Implementasi dan migration masih di branch `feature/ppdb-applicant-document-upload`; CI dan browser QA preview menunggu. Jangan deploy migration ke production sebelum PR merged, migration history direkonsiliasi, backup dipastikan, dan persetujuan eksplisit diperoleh.
+- [x] PR #56 unggah dokumen pendaftar sudah merged. Migration `20261129160000_admissions_applicant_document_upload` tercatat di Supabase production. Browser QA preview dan alur upload nyata masih tertunda.
 - [x] Riwayat status PPDB privat ditambahkan dan ditampilkan pada halaman pelacakan (PR #53 merged; pengguna mengonfirmasi CI hijau).\n- [x] PR #54 rate-limit database untuk submit/tracking sudah merged (dikonfirmasi pengguna). PR lanjutan menambahkan cleanup bucket kedaluwarsa >48 jam, batch terbatas, permission service_role, dan skrip pg_cron per jam; scheduler production belum dipasang dan menunggu prosedur deployment/approval.\n- [ ] Pengiriman notifikasi email/SMS belum tersedia; perlu memilih dan mengonfigurasi provider serta template resmi. Seleksi multi-jalur/kuota dan daftar ulang masih tertunda.
 - Migration hanya ada di repository/PR; jangan terapkan ke Supabase production tanpa rekonsiliasi migration history, backup, dan persetujuan eksplisit.
 ### Kegagalan pemuatan riwayat Portal Siswa — 2026-11-28
@@ -92,7 +92,7 @@
 ### Pembaruan browser QA undangan guru — 2026-11-28
 - [x] Happy path: pengguna berhasil membuat undangan, menyelesaikan verifikasi OTP, dan masuk ke `/ruang-guru`.
 - [ ] Edge-case browser: token salah/kedaluwarsa/dicabut/dipakai ulang, email berbeda/belum terverifikasi, akun existing-role, tautan duplikat, dan login ulang setelah logout.
-- [ ] Verifikasi migrasi production `20261124360000_teacher_account_invitations.sql` tetap terpisah dan belum dilakukan.
+- [x] Riwayat Supabase production memuat migration `20261124360000_teacher_account_invitations`; verifikasi versi migration selesai. Browser QA edge-case tetap tertunda.
 - Prioritas QA berikutnya berpindah ke modul Absensi guru/admin/siswa, kemudian rekap bulanan dan ekspor CSV.
 
 ### Pembaruan PR #24 — 2026-11-28
@@ -126,16 +126,16 @@
 - [x] Regression test database kelulusan massal kelas XII: permission, kelas non-XII, tahun ajaran tidak aktif, tanggal null/tidak valid, rollback tanpa histori parsial, kelulusan sukses, dan penolakan pengulangan.
 - [ ] Browser QA kelulusan kelas XII melalui dashboard, termasuk tanggal kelulusan dan riwayat status.
 - [x] Regression test database arsip: penolakan untuk siswa dengan penempatan aktif, akun Portal Siswa tertaut, atau undangan aktif; arsip setelah penempatan ditutup tetap mempertahankan enrollment dan histori.
-- [ ] Verifikasi migration `20261127320000_student_archive.sql` pada Supabase production (termasuk RPC dan trigger); lanjutkan browser QA arsip/pemulihan. Kolom `archived_at` pernah ditambahkan manual.
+- [x] Riwayat Supabase production memuat migration `20261127320000_student_archive`. Definisi RPC/trigger dan browser QA arsip/pemulihan tetap perlu diuji terpisah; kolom `archived_at` pernah ditambahkan manual.
 
 ## 2. Modul Absensi Siswa
 
 - [x] PR #12 sudah merged; CI #367 sukses pada head commit PR (lint, typecheck, unit test, build, database assertions, dan concurrency tests).
-- [ ] Browser QA pencatatan guru: roster kelas wali yang benar, draft parsial, submit lengkap, dan pemilihan tanggal hari ini hingga 7 hari sebelumnya. Pengguna melaporkan roster kosong dan tanggal selalu kembali ke 28 November; perbaikan UI pemilih tanggal sedang dibuat pada PR #27.
+- [ ] Browser QA pencatatan guru: roster kelas wali yang benar, draft parsial, submit lengkap, dan pemilihan tanggal hari ini hingga 7 hari sebelumnya. Perbaikan pemilih tanggal telah merged melalui PR #27; verifikasi browser tetap tertunda.
 - [x] Browser QA admin: tab Absensi tampil di dashboard dan rekap harian termuat (dikonfirmasi pengguna, 2026-11-28).
 - [ ] Browser QA admin lanjutan: koreksi dengan alasan, lock dan unlock.
 - [ ] Browser QA Portal Siswa: hanya riwayat siswa yang sedang login yang tampil.
-- [ ] Rekonsiliasi migration list remote untuk `20261127330000_student_daily_attendance.sql` (jangan simpulkan belum diterapkan sebelum memeriksa history; migration rekap bulanan sudah dikonfirmasi deployed). Sebelum tindakan DB, review SQL, pastikan backup, dan minta persetujuan eksplisit.
+- [x] Riwayat Supabase production memuat `20261127330000_student_daily_attendance` dan `20261128090000_student_attendance_monthly_summary`; rekonsiliasi migration selesai. Browser QA fitur tetap tertunda.
 - [x] Rekap bulanan per rombel, filter bulan, distribusi status, dan persentase hadir sudah merged melalui PR #16; pengguna mengonfirmasi migration `20261128090000_student_attendance_monthly_summary.sql` sudah dideploy.
 - [ ] Browser QA rekap bulanan: ganti bulan, validasi angka per rombel, dan pastikan draft tidak masuk statistik.
 - [x] Ekspor CSV rekap bulanan sudah merged melalui PR #17 (merge commit `081527840df3ac1229af7fdffe1b7d42e031ea5d`); CI hijau dikonfirmasi pengguna.\n- [ ] Browser QA ekspor CSV: unduh dari dashboard, cocokkan isi dengan rekap bulan terpilih, dan buka file pada spreadsheet.
@@ -183,7 +183,7 @@ Pindahkan item dari daftar tertunda hanya setelah ada bukti: hasil browser dari 
 
 
 ### Audit lanjutan absensi admin — 2026-11-28
-- [ ] Perbaikan filter tanggal/bulan yang hilang setelah koreksi atau lock/unlock sedang dikerjakan pada PR #45.
+- [x] Perbaikan agar filter tanggal/bulan tetap dipertahankan setelah koreksi atau lock/unlock telah merged melalui PR #45. Browser QA admin lanjutan tetap tertunda.
 - Cakupan: mempertahankan filter pada redirect sukses dan gagal, dengan validasi tanggal kalender/bulan; regression test unit ditambahkan.
 - CI dan browser QA belum dilakukan. Tidak ada migrasi atau perubahan Supabase production.
 
@@ -193,3 +193,24 @@ Pindahkan item dari daftar tertunda hanya setelah ada bukti: hasil browser dari 
 - Dashboard menggunakan hitungan tabel yang sudah ada dan menghormati permission/RLS; error query tidak ditampilkan sebagai angka nol.
 - Halaman publik tidak menampilkan data induk siswa privat. Informasi PPDB tidak mengarang jadwal, kuota, atau persyaratan yang belum dipublikasikan sekolah.
 - Regression test khusus penanganan count dashboard sedang ditambahkan pada PR lanjutan. Tidak ada migrasi atau perubahan Supabase production.
+
+
+### Sinkronisasi status repository dan Supabase — 2026-12-06
+- Pemeriksaan migration history production mengonfirmasi teacher invitations (`20261124360000`), student archive (`20261127320000`), daily attendance (`20261127330000`), dan applicant document upload (`20261129160000`) sudah tercatat. Status migration tidak lagi menjadi blocker untuk item-item tersebut.
+- PR #27 (date picker guru) dan PR #45 (mempertahankan filter admin setelah aksi) sudah merged; item kode diperbarui, tetapi browser QA terkait tetap belum diklaim selesai.
+- PR #56 applicant self-service document upload sudah merged; browser QA nyata masih perlu dilakukan.
+- Jangan menandai browser QA selesai hanya karena CI, migration history, atau merge PR sukses. Checklist di atas memisahkan implementasi, penerapan migration, dan verifikasi browser.
+
+
+### Audit keamanan terfokus Supabase production — 2026-12-06
+- [x] Pemeriksaan Security Advisor: tidak ada temuan critical; 7 fungsi anon adalah jalur PPDB/helper Storage yang disengaja dan sudah ditinjau; bucket dokumen PPDB privat, batas file dan tipe MIME sesuai.
+- [ ] Aktifkan Leaked Password Protection melalui Supabase Dashboard → Authentication → Settings.
+- [ ] Review berkala seluruh SECURITY DEFINER authenticated (40 fungsi) dan dokumentasikan alasan grant per kelompok; jangan revoke massal tanpa pengujian regresi.
+- [x] Pastikan tabel internal absensi, undangan guru, upload authorization, rate-limit, dan status event tidak memiliki grant tabel langsung kepada anon/authenticated; akses memakai RPC/policy terkontrol.
+
+
+### Audit ulang PR #2 — 2026-12-06
+- PR #2 feat/student-attendance ditutup karena draft branch sudah 490 commit tertinggal dari main, tidak mergeable, dan migrasi lamanya menduplikasi/mendefinisikan ulang tabel absensi yang sudah ada di production.
+- Production sudah memakai attendance_sessions (status draft/submitted/locked), attendance_entries, dan attendance_entry_history melalui migration 20261127330000_student_daily_attendance.
+- Jangan menerapkan migration lama 20261124370000_student_attendance.sql: ia mendefinisikan struktur attendance_sessions berbeda serta tabel attendance_records/attendance_change_logs yang tidak sesuai schema aktif.
+- Kebutuhan kalender pendidikan yang dikelola admin tetap menjadi pekerjaan tertunda. Implementasi berikutnya harus menambah kalender secara kompatibel di atas schema absensi yang sudah ada, dengan regression test database dan browser QA; jangan mengulang tabel/fungsi fondasi.

@@ -3485,3 +3485,32 @@ Pengguna menjalankan `pnpm dlx supabase migration list --remote` pada proyek pro
 - Security Advisor saat ini masih menampilkan warning Auth `auth_leaked_password_protection`: perlindungan password bocor belum aktif. Fitur ini adalah konfigurasi Supabase Auth (bukan SQL migration) dan koneksi tool yang tersedia tidak menyediakan aksi untuk mengubah konfigurasi Auth. Tidak ada perubahan Auth dilakukan; perlu diaktifkan melalui Supabase Dashboard → Authentication → Settings → Password Security → Leaked Password Protection. Mengaktifkannya dapat menolak password baru yang terdeteksi bocor saat pendaftaran/perubahan password; tidak otomatis mereset password akun lama.
 - Hasil Security Advisor tersisa: 7 anon SECURITY DEFINER (expected public PPDB/Storage), 40 authenticated SECURITY DEFINER (RPC permission-gated/helper), dan 1 leaked-password protection disabled. Temuan 8 RLS-no-policy adalah INFO dan seluruh tabel terbukti tidak punya grant API langsung. Tidak ada migration tambahan diterapkan karena tidak ditemukan drift ACL baru atau kebutuhan perubahan schema.
 - Tidak ada data siswa/guru/pengguna yang diubah, tidak ada akun uji dibuat, dan tidak ada deployment aplikasi dilakukan dalam audit ini.
+
+
+## 2026-12-06 — Sinkronisasi daftar pekerjaan tertunda
+
+- Memperbarui `docs/known-issues-and-deferred.md` agar tidak lagi menyatakan PR #27, #45, dan #56 masih berjalan; ketiganya sudah merged.
+- Menyelaraskan status migration production untuk teacher invitations (`20261124360000`), student archive (`20261127320000`), daily attendance (`20261127330000`), dan applicant document upload (`20261129160000`) berdasarkan pembacaan langsung `supabase_migrations.schema_migrations`.
+- Browser QA untuk alur PPDB, undangan guru edge-case, lifecycle siswa, absensi guru/admin/siswa, rekap, dan ekspor CSV tetap terbuka. Merge/CI/migration history tidak dipakai sebagai pengganti browser QA.
+- Perubahan dokumentasi dibuat pada branch `docs/sync-deferred-work-status`; tidak ada perubahan kode aplikasi atau Supabase production.
+
+
+## 2026-12-06 — Audit keamanan terfokus Supabase production
+
+- Security Advisor terbaru: 0 temuan critical; 7 fungsi SECURITY DEFINER dapat dipanggil anon dan 40 fungsi dapat dipanggil authenticated. Tujuh fungsi anon yang ditandai adalah jalur PPDB publik/tracking/unggah dokumen dan helper Storage yang memang diperlukan oleh policy. Review definisi menunjukkan token tracking SHA-256 diverifikasi sebelum unggah/finalisasi; object path ber-UUID, otorisasi sekali pakai dan kedaluwarsa, batas file 2 MiB serta MIME dibatasi. Bucket `admission-docs` terkonfirmasi private.
+- Fungsi attendance, arsip siswa, dan helper RPC yang ditinjau menggunakan `SECURITY DEFINER SET search_path TO ''`; akses anon ditolak untuk endpoint guru/siswa/admin yang ditinjau. Tabel attendance dan tabel internal invitation/upload/rate-limit/status-events tidak memberi grant tabel langsung kepada anon/authenticated; akses dilakukan melalui RPC terkontrol.
+- Bucket: `admission-docs` private (2 MiB, PDF/JPEG/PNG/WEBP); `media` public (3 MiB); `public-docs` public (10 MiB, PDF). Tidak ada perubahan konfigurasi bucket.
+- Satu warning Auth tetap terbuka: Leaked Password Protection nonaktif. Tool konektor yang tersedia tidak menyediakan perubahan konfigurasi Auth; perlu diaktifkan lewat Dashboard Supabase → Authentication → Settings.
+- 40 fungsi SECURITY DEFINER untuk authenticated tetap perlu review berkala per fungsi/permission; warning linter bukan bukti kerentanan otomatis. Jangan mencabut grant massal karena akan memutus RPC yang memang dipakai aplikasi.
+- Pemeriksaan bersifat read-only. Tidak ada perubahan database, Auth, Storage, data, maupun deployment.
+
+
+## 2026-12-06 — Audit ulang PR absensi lama dan skema production
+
+- Pemeriksaan GitHub menunjukkan PR #2 feat/student-attendance masih draft, 10 commit di depan tetapi 490 commit di belakang main, dan status mergeable=false. CI #324 sukses pada commit branch, tetapi keberhasilan CI tidak mengatasi konflik/ketidakcocokan terhadap schema saat ini.
+- Pemeriksaan Supabase production mengonfirmasi migration 20261127330000_student_daily_attendance sudah diterapkan. Schema aktif memakai attendance_sessions dengan status draft/submitted/locked, attendance_entries, dan attendance_entry_history.
+- Migration lama PR #2 20261124370000_student_attendance.sql mencoba membuat ulang attendance_sessions dengan struktur/status berbeda dan menambahkan tabel attendance_records/attendance_change_logs. Migration tersebut tidak kompatibel untuk diterapkan langsung pada production dan tidak boleh di-merge/apply apa adanya.
+- PR #2 ditutup sebagai implementasi lama yang tidak kompatibel; kebutuhan kalender pendidikan tetap dipertahankan sebagai backlog. Implementasi lanjutan harus berupa migration aditif terhadap schema absensi production saat ini, bukan mengulang fondasi tabel.
+- Audit read-only Supabase: 39/39 tabel public RLS aktif; 99 policy; 58 fungsi; delapan tabel internal tanpa policy tidak memberi SELECT/INSERT/UPDATE/DELETE langsung kepada anon maupun authenticated. has_permission(text) menolak EXECUTE anon; rls_auto_enable() hanya dapat dieksekusi service_role. Tidak ada temuan critical dari Security Advisor.
+- Warning tersisa: Auth Leaked Password Protection belum aktif; 7 fungsi SECURITY DEFINER dapat dipanggil anon (endpoint PPDB dan helper Storage yang sudah ditinjau), 40 fungsi dapat dipanggil authenticated dan harus direview per fungsi—bukan dicabut massal. Advisor juga melaporkan 36 foreign key tanpa indeks leading; perlu prioritas berdasarkan pola query dan beban sebelum menambah indeks.
+- PR #73 dan PR #74 lulus CI pada head masing-masing saat audit. Tidak ada perubahan pada Supabase production, Auth, Storage, ACL, data, atau deployment production.
