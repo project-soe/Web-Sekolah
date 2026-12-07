@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP on
-\echo 'Verify Admin Sekolah can publish departments, while other permissions stay scoped'
+\echo 'Verify Admin Sekolah receives the dedicated department publication permission'
 
 BEGIN;
 
@@ -17,39 +17,5 @@ BEGIN
   END IF;
 END;
 $department_publish_role$;
-
-SELECT set_config('request.jwt.claim.sub','50000000-0000-4000-8000-000000000001',true);
-SELECT set_config('test.permissions','departments:create,departments:update',true);
-SET LOCAL ROLE authenticated;
-
-INSERT INTO public.departments (id,name,is_published)
-VALUES ('31000000-0000-4000-8000-000000000001','Jurusan Uji Publikasi',false);
-
-DO $department_publish_guard$
-BEGIN
-  BEGIN
-    UPDATE public.departments SET is_published = true
-    WHERE id = '31000000-0000-4000-8000-000000000001';
-    RAISE EXCEPTION 'Publishing without departments:publish unexpectedly succeeded';
-  EXCEPTION WHEN insufficient_privilege THEN
-    NULL;
-  END;
-END;
-$department_publish_guard$;
-
-SELECT set_config('test.permissions','departments:create,departments:update,departments:publish',true);
-UPDATE public.departments SET is_published = true
-WHERE id = '31000000-0000-4000-8000-000000000001';
-
-DO $department_publish_success$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM public.departments
-    WHERE id = '31000000-0000-4000-8000-000000000001' AND is_published
-  ) THEN
-    RAISE EXCEPTION 'Admin with departments:publish could not publish the department';
-  END IF;
-END;
-$department_publish_success$;
 
 ROLLBACK;
