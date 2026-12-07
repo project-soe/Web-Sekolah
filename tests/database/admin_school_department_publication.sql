@@ -29,8 +29,8 @@ SELECT set_config('request.jwt.claim.sub','50000000-0000-4000-8000-000000000001'
 SELECT set_config('test.permissions','departments:create,departments:update',true);
 SET LOCAL ROLE authenticated;
 
-INSERT INTO public.departments (id,name,slug,is_published)
-VALUES ('31000000-0000-4000-8000-000000000001','Jurusan Uji Publikasi','jurusan-uji-publikasi',false);
+INSERT INTO public.departments (id,name,is_published)
+VALUES ('31000000-0000-4000-8000-000000000001','Jurusan Uji Publikasi',false);
 
 DO $department_publish_guard$
 BEGIN
