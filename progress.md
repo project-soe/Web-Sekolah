@@ -1,3 +1,13 @@
+## 2026-12-07 — Perbaiki publikasi jurusan oleh Admin Sekolah
+
+- Audit production menemukan akar masalah: role `admin_sekolah` memiliki `departments:view/create/update/delete`, tetapi tidak diberi permission khusus `departments:publish`. UI editor karena itu menonaktifkan checkbox “Tampilkan pada website publik”; Server Action dan RLS juga menolak perubahan status publikasi.
+- Migration `20261207150000_grant_admin_school_department_publication.sql` menambahkan hanya `departments:publish` ke role `admin_sekolah`. Tidak memberikan permission publikasi modul lain atau akses Super Admin.
+- Regression test memverifikasi role Admin Sekolah memiliki permission khusus tersebut, draft dapat dibuat, publikasi tanpa permission ditolak, dan publikasi berhasil setelah permission diberikan.
+- Production saat audit: jurusan `Teknik Kendaraan Bermotor` (`tkr`) masih `is_published=false`; `Teknik Komputer dan Jaringan` (`tkj`) sudah `is_published=true`. Migration memberi kemampuan publish kepada Admin Sekolah; tidak otomatis mempublikasikan data jurusan yang ada.
+- Public page membaca `departments` dengan filter `is_published=true`; RLS anon juga hanya mengizinkan row terbit. Setelah status diubah melalui editor, halaman `/jurusan` memiliki ISR 300 detik.
+- Perubahan kode dan regression test disiapkan pada branch `fix/admin-school-department-publication`. Status CI/PR dan hasil penerapan production akan dicatat setelah verifikasi.
+- Tidak mengubah status publikasi jurusan production, gambar, atau konten sekolah tanpa tindakan eksplisit dari Admin Sekolah.
+
 ## 2026-12-07 — Perbaiki akses Pengaturan untuk Admin Sekolah
 
 - Temuan source + production RBAC: halaman `/admin/pengaturan` memanggil `requirePermission('settings:update')`, tetapi role sistem `admin_sekolah` hanya menerima permission modul `school` dan belum memiliki `settings:view/update`. Menu juga belum memiliki mapping permission sehingga item dapat tampil walau route akan menolak akses.
