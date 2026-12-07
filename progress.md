@@ -7,7 +7,7 @@
 - Migration diterapkan ke Supabase production dan tercatat sebagai versi `20261207005839`. Verifikasi dengan JWT user target menunjukkan `settings:view=true` dan `settings:update=true`, sementara `users:assign_roles=false` dan `backup:run=false`; tidak ada permission sistem sensitif yang ikut diberikan.
 - Audit multi-sekolah: source architecture doc dan production catalog mengonfirmasi aplikasi masih single-school. Tabel sekolah memakai singleton; tidak ada `school_id`/`tenant_id`, tenant membership/resolver, maupun RLS tenant-scoped. Karena itu deployment/database bersama belum aman untuk banyak sekolah; tenant SaaS memerlukan implementasi terpisah dan pengujian dua tenant.
 - Audit kesiapan: belum layak dipasarkan sebagai SaaS multi-sekolah. Untuk satu sekolah/per-instance, masih ada browser QA dan operasional produksi (backup restore, monitoring, notifikasi, Auth hardening) yang harus ditutup sebelum klaim siap produksi.
-- Perubahan dibuat pada branch `fix/admin-school-settings-access`; hasil CI, PR, dan status migration production dicatat setelah verifikasi. Setiap perubahan production dilakukan secara additive dan tidak mengubah data pengguna.
+- PR #76 merged ke `main` pada commit `b13d30a77d9e32ee2b849b43cedf0c5392994318`; CI #641 sukses penuh (database-tests, lint, typecheck, unit tests, build). Migration production `20261207005839` telah diverifikasi live. Deployment Cloudflare dari push merge perlu dipantau terpisah; browser mobile belum diuji.
 
 ### PR #75 merged — Guru dapat memiliki role admin tambahan
 
