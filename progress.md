@@ -9,6 +9,7 @@
 - Production RLS smoke test memakai JWT akun tersebut berhasil membuat draft lalu mengubahnya menjadi `is_published=true` dalam transaksi yang diakhiri ROLLBACK; tidak ada jurusan uji yang tertinggal dan data jurusan asli tidak diubah.
 - PR #77 dibuat dari branch `fix/admin-school-department-publication`; CI sedang berjalan saat pembaruan ini.
 - CI database-tests pertama menemukan kekurangan fixture lokal (bootstrap tidak membuat role sistem `admin_sekolah` maupun permission `departments:publish`); ini bukan kegagalan migration production. Memperbaiki runner agar menyiapkan role/permission minimum sebelum menguji migration, lalu menjalankan ulang CI.
+- Menyesuaikan regression test agar hanya memakai kolom `departments` yang tersedia pada fixture minimal CI (`id`, `name`, `is_published`), tanpa bergantung pada kolom tambahan schema production. CI final dijalankan ulang.
 - Tidak mengubah status publikasi jurusan production, gambar, atau konten sekolah tanpa tindakan eksplisit dari Admin Sekolah.
 
 ## 2026-12-07 — Perbaiki akses Pengaturan untuk Admin Sekolah
