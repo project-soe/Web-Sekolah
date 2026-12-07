@@ -1,3 +1,13 @@
+### PR #75 merged — Guru dapat memiliki role admin tambahan
+
+- PR #75 `fix(admin): allow teachers to hold additional admin roles` merged ke `main` pada commit `8715889249a331fcda78eb8480f65b198d8c49a2`.
+- GitHub Actions PR run #639 SUCCESS seluruhnya: database-tests, lint, typecheck, unit tests, dan build. Database regression membuktikan akun Guru dapat menerima role admin tambahan tanpa kehilangan role `guru`; akun Siswa tetap ditolak.
+- Migration `allow_teacher_admin_membership` berhasil diterapkan ke Supabase production project `nofznzznzjsvnkrmzpwx`; migration runner mencatat versi aktual `20261207003448`. Fungsi `admin_assign_user_role(uuid,uuid)` tetap SECURITY DEFINER, `search_path = ''`, permission check `users:assign_roles`, email verification, row lock, allowlist tiga role admin, dan ACL EXECUTE authenticated-only (anon=false).
+- Hosted production smoke test dalam transaksi ROLLBACK memakai actor Super Admin production: assignment ke akun Guru berhasil; assignment ke akun Siswa ditolak; seluruh perubahan uji di-ROLLBACK. Tidak ada perubahan permanen dari tes.
+- Setelah migration diterapkan, role `admin_sekolah` benar-benar ditambahkan ke satu akun Guru terverifikasi melalui RPC resmi dengan actor Super Admin; verifikasi read-after-write menunjukkan akun aktif dan tetap memiliki role `guru` serta tambahan `admin_sekolah`. Tidak ada password/Auth profile/Storage yang diubah.
+- PR CI #639 lulus; GitHub Actions push-to-main run #640 sedang berjalan saat pembaruan ini. Deployment Cloudflare/browser smoke test belum dinyatakan selesai.
+- UI `/admin/pengguna` kini menjelaskan bahwa role Guru tetap berasal dari undangan Guru dan dapat memiliki role admin tambahan. Role Siswa dan Super Admin tetap tidak bisa ditetapkan dari halaman ini.
+
 ## 2026-12-07 — Izinkan akun Guru memiliki role admin tambahan
 
 - Temuan production: RPC `admin_assign_user_role` menolak akun dengan role `guru` maupun `siswa`, padahal kebutuhan operasional mengizinkan Guru yang ditunjuk memegang role admin tambahan. Akun Siswa tetap harus dikecualikan.
