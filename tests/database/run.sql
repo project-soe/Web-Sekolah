@@ -2127,6 +2127,9 @@ ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
 \i tests/database/activity_log_security.sql
 
 
+\echo '14. Verify admin sekolah can access website settings'
+\i tests/database/admin_school_settings_permissions.sql
+
 \echo '13. Verify student attendance history requires the active portal permission'
 \i supabase/migrations/20261206071449_require_student_portal_permission_for_attendance.sql
 reset role;
