@@ -79,7 +79,7 @@ export default async function AdminUsersPage({
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
             <li>Akun harus dibuat terlebih dahulu di Supabase Authentication.</li>
             <li>Email wajib sudah diverifikasi. Setelah role ditambahkan, aktivasi akun dilakukan terpisah agar akun nonaktif tidak aktif tanpa tindakan eksplisit.</li>
-            <li>Role Siswa dan Guru tetap melalui alur Portal Siswa dan undangan Guru.</li>
+            <li>Role Siswa tetap dikelola melalui Portal Siswa. Akun Guru dibuat melalui undangan Guru dan dapat diberi role admin tambahan jika ditunjuk.</li>
             <li>Role Super Admin tidak dapat ditambah atau dicabut dari halaman ini.</li>
           </ul>
         </CardContent>
