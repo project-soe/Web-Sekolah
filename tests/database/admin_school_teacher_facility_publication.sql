@@ -55,4 +55,4 @@ BEGIN
 END;
 $admin_school_publication_scope$;
 
-ROLLBACK;ROLLBACK;
+ROLLBACK;
