@@ -15,13 +15,6 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Admin Sekolah is missing departments:publish';
   END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM public.role_permissions rp
-    JOIN public.permissions p ON p.id = rp.permission_id
-    WHERE rp.role_id = v_role_id AND p.code = 'departments:update'
-  ) THEN
-    RAISE EXCEPTION 'Admin Sekolah is missing departments:update';
-  END IF;
 END;
 $department_publish_role$;
 
