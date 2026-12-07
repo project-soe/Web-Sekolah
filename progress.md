@@ -1,3 +1,11 @@
+## 2026-12-07 — Audit kewenangan Admin Sekolah untuk konten sekolah
+
+- Audit seluruh role permission production terhadap modul yang memang ditetapkan untuk Admin Sekolah pada migration RBAC dasar: seluruh CRUD untuk `school`, `teachers`, `students`, `alumni`, `departments`, `classes`, `subjects`, `facilities`, `social`, `homepage`, dan `messages` sudah terpasang; `settings:view/update`, pengelolaan undangan akun Guru, serta permission absensi juga tersedia.
+- Menemukan dua permission publikasi yang belum ditautkan ke role Admin Sekolah: `teachers:publish` dan `facilities:publish`. Keduanya sudah ada di katalog permission dan dipakai oleh Server Action serta RLS, tetapi role hanya menerima CRUD dasarnya. Inilah sebab checkbox visibilitas guru/fasilitas terkunci dan update row terbit ditolak.
+- Modul berita, pengumuman, galeri, prestasi, agenda, halaman, dan dokumen memang secara eksplisit ditetapkan untuk role `editor` pada migration RBAC dasar; tidak dialihkan ke Admin Sekolah. PPDB, pengelolaan role/user, backup, dan log sistem juga tetap di luar kewenangan ini.
+- Menambahkan migration forward-only `20261207160000_grant_admin_school_teacher_facility_publication.sql` yang memberi hanya `teachers:publish` dan `facilities:publish` ke role `admin_sekolah`. Permission publish jurusan sudah ditangani migration sebelumnya.
+- Regression test baru memastikan dua permission publikasi tersedia dan memastikan role Admin Sekolah tidak memperoleh permission publish modul Editor, `users:assign_roles`, atau `backup:run`. Perbaikan test PR #77 juga menghapus assertion yang keliru terhadap `departments:update` karena fixture minimal tidak memuat permission dasar tersebut.
+- Tidak mengubah konten guru/fasilitas yang ada, tidak mempublikasikan record apa pun, dan tidak mengubah role akun individual.
 ## 2026-12-07 — Perbaiki publikasi jurusan oleh Admin Sekolah
 
 - Audit production menemukan akar masalah: role `admin_sekolah` memiliki `departments:view/create/update/delete`, tetapi tidak diberi permission khusus `departments:publish`. UI editor karena itu menonaktifkan checkbox “Tampilkan pada website publik”; Server Action dan RLS juga menolak perubahan status publikasi.
