@@ -2174,3 +2174,6 @@ reset role;
 
 \echo '19. Verify Stage 1A tenant identity and membership constraints'
 \i tests/database/tenant_identity_membership.sql
+
+\echo '20. Verify Stage 1C tenant context and scoped permissions'
+\i tests/database/tenant_context_helpers.sql
