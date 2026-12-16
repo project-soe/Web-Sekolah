@@ -1,3 +1,16 @@
+## 2026-12-16 — Tetapkan arsitektur operasional satu instalasi per sekolah
+
+- Audit GitHub `main` pada commit `4507c0e168f30e35db9f10c03b98c48ea2e957da`, daftar PR terbuka, `src/lib/env.ts`, `src/lib/supabase/server.ts`, `wrangler.jsonc`, dan `open-next.config.ts`.
+- Meluruskan keputusan arsitektur: produk menggunakan satu repository kode, satu Supabase project, satu Cloudflare Worker, satu domain/configuration set, serta backup database dan Storage per sekolah. Ini mengikuti keputusan produk yang telah disepakati; bukan shared-database multi-tenant.
+- Source saat ini memvalidasi `NEXT_PUBLIC_SUPABASE_URL` dan `NEXT_PUBLIC_SUPABASE_ANON_KEY`; Supabase server client menggunakan env tersebut. `wrangler.jsonc` masih memakai Worker name statis `web-sekolah`. Nilai `NEXT_PUBLIC_*` berpotensi di-inline saat build, sehingga build terpisah per sekolah menjadi baseline aman sampai runtime-binding OpenNext dibuktikan.
+- Menambahkan `docs/per-school-deployment-architecture.md` berisi batas isolasi, provisioning, rilis, backup/restore, tahapan implementasi, dan safety gate.
+- Menandai `docs/saas-multitenant-architecture.md` sebagai arsip alternatif yang tidak dipilih; isi analisis dipertahankan agar riwayat teknis tidak hilang.
+- Dokumentasi-only: tidak ada perubahan kode aplikasi, migration, Supabase production, Auth, Storage, secrets, DNS, Cloudflare Worker, atau deployment.
+- PR terbuka yang terlihat pada audit: #73 rekonsiliasi nama migration; #74 sinkronisasi checklist QA; #78 intro Susa.Sosa. Status dan CI perlu diperiksa sebelum merge.
+- Langkah berikutnya: audit hardcoded school identity/URLs, Auth callback, Storage path, Worker/deployment workflow, lalu rancang template config per sekolah. Jangan mulai provisioning atau deploy production sebelum target dan backup diverifikasi.
+
+---
+
 - PR #77 `fix(rbac): allow school admins to publish school content` merged ke `main` pada commit `6df977e3c6ffa82b5ee9977d44d22992bc028a48`. CI #661 sukses penuh: database-tests (termasuk concurrent academic-year/class-capacity tests), lint, typecheck, unit tests, dan build.
 - Production migration publikasi jurusan (`20261207010535`) serta guru/fasilitas (`20261207015711`) sudah tercatat di Supabase. RLS smoke test untuk guru dan fasilitas sukses dalam transaksi ROLLBACK. UI sudah memakai permission yang kini aktif; deployment Cloudflare push-to-main tetap perlu diverifikasi terpisah.
 ## 2026-12-07 — Audit kewenangan Admin Sekolah untuk konten sekolah
