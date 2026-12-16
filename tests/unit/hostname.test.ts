@@ -11,7 +11,7 @@ describe("normalizeSchoolHostname", () => {
   });
 
   it("converts internationalized domain names to ASCII", () => {
-    expect(normalizeSchoolHostname("sekolah.éxample")).toBe("xn--sekolah-9za.xn--xample-9ua");
+    expect(normalizeSchoolHostname("sekolah.éxample")).toBe("sekolah.xn--xample-9ua");
   });
 
   it.each([
