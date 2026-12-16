@@ -12,20 +12,11 @@ insert into public.school_domains (school_id, hostname, status, verified_at, is_
  ('b1000000-0000-4000-8000-000000000001', 'pending.context.example.test', 'pending', null, false)
 on conflict (hostname) do nothing;
 
-insert into auth.users (id, instance_id, aud, role, email)
+insert into public.users (id, email, full_name, is_active, deleted_at)
 values
- ('60000000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tenant-context-alpha@example.test'),
- ('60000000-0000-4000-8000-000000000002', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tenant-context-no-membership@example.test')
+ ('60000000-0000-4000-8000-000000000001', 'tenant-context-alpha@example.test', 'Tenant Context Alpha', true, null),
+ ('60000000-0000-4000-8000-000000000002', 'tenant-context-no-membership@example.test', 'Tenant Context No Membership', true, null)
 on conflict (id) do nothing;
-
-select set_config('request.jwt.claim.sub', '', false);
-
-update public.users
-set is_active = true, deleted_at = null
-where id in (
- '60000000-0000-4000-8000-000000000001',
- '60000000-0000-4000-8000-000000000002'
-);
 
 insert into public.roles (slug, name, is_system) values
  ('admin_sekolah', 'Admin Sekolah', true),
