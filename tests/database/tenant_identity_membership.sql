@@ -1,6 +1,11 @@
 \echo '19. Verify additive tenant identity, multi-school membership, and isolation constraints'
 \i supabase/migrations/20261216092532_tenant_identity_membership.sql
 
+-- The isolated bootstrap catalog omits platform roles; seed the legacy role used by the trigger assertion.
+insert into public.roles (slug, name, is_system)
+values ('super_admin', 'Super Admin', true)
+on conflict (slug) do nothing;
+
 -- Deterministic fixture: one global user belongs to two different schools.
 insert into public.schools (id, slug, name, status) values
  ('a1000000-0000-4000-8000-000000000001', 'sekolah-alpha', 'Sekolah Alpha', 'active'),
