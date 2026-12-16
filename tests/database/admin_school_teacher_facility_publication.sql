@@ -16,7 +16,7 @@ VALUES
   ('backup:run', 'backup', 'run')
 ON CONFLICT (code) DO NOTHING;
 
-\i supabase/migrations/20261207160000_grant_admin_school_teacher_facility_publication.sql
+\i supabase/migrations/20261207015711_grant_admin_school_teacher_facility_publication.sql
 
 DO $admin_school_publication_scope$
 DECLARE

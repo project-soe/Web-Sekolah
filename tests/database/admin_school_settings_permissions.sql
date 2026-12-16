@@ -13,7 +13,7 @@ VALUES
   ('settings:update', 'settings', 'update')
 ON CONFLICT (code) DO NOTHING;
 
-\i supabase/migrations/20261207120000_grant_admin_school_settings_permissions.sql
+\i supabase/migrations/20261207005839_grant_admin_school_settings_permissions.sql
 
 DO $admin_settings_permissions$
 DECLARE
