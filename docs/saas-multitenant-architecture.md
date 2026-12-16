@@ -1,3 +1,5 @@
+> **STATUS: ARSIP / ALTERNATIF TIDAK DIPILIH (2026-12-16).** Dokumen ini menganalisis shared-database multi-tenant, tetapi keputusan produk yang berlaku adalah **satu Supabase project + satu Cloudflare Worker per sekolah**. Jangan gunakan rekomendasi shared Supabase/tenant_id di bawah sebagai instruksi implementasi. Lihat [arsitektur operasional satu instalasi per sekolah](per-school-deployment-architecture.md).
+
 # Rancangan SaaS Multi-Sekolah dan Peta Dampak Migrasi
 
 > Status: dokumen analisis dan rancangan, bukan instruksi untuk langsung menjalankan SQL.
