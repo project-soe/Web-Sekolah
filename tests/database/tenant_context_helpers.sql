@@ -18,6 +18,8 @@ values
  ('60000000-0000-4000-8000-000000000002', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'tenant-context-no-membership@example.test')
 on conflict (id) do nothing;
 
+select set_config('request.jwt.claim.sub', '', false);
+
 update public.users
 set is_active = true, deleted_at = null
 where id in (
