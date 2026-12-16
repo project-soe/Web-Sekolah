@@ -2119,8 +2119,8 @@ ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
 \i docs/sql-drafts/20261205_harden_public_acl_local_test.sql
 \echo '11. Apply admin membership management and run regression assertions'
 \i supabase/migrations/20261205170000_admin_user_membership_management.sql
-\i supabase/migrations/20261206130000_prevent_teacher_admin_role_assignment.sql
-\i supabase/migrations/20261207130000_allow_teacher_admin_membership.sql
+\i supabase/migrations/20261206094129_prevent_teacher_admin_role_assignment.sql
+\i supabase/migrations/20261207003448_allow_teacher_admin_membership.sql
 \i tests/database/admin_user_membership.sql
 \echo '12. Harden activity log RPC and run permission regression'
 \i supabase/migrations/20261205180000_harden_activity_log_rpc.sql
@@ -2141,7 +2141,7 @@ VALUES
  ('facilities:publish','facilities','publish')
 ON CONFLICT (code) DO NOTHING;
 \echo '15. Verify Admin Sekolah department publication permission'
-\i supabase/migrations/20261207150000_grant_admin_school_department_publication.sql
+\i supabase/migrations/20261207010535_grant_admin_school_department_publication.sql
 \i tests/database/admin_school_department_publication.sql
 
 \echo '16. Verify Admin Sekolah teacher and facility publication permissions'
