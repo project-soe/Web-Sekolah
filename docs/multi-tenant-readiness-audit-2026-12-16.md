@@ -97,3 +97,46 @@ Dokumen ini adalah audit dan rencana, bukan izin menjalankan migrasi. Jangan men
 - src/app/auth/callback/route.ts
 - supabase/diagnostics/tenant-migration-preflight-readonly.sql
 - docs/supabase-existing-acl-audit.md
+
+
+## Hasil pemeriksaan langsung Supabase production (2026-12-16)
+
+Project yang diperiksa: `Web-Sekolah` (`nofznzznzjsvnkrmzpwx`), status `ACTIVE_HEALTHY`. Pemeriksaan katalog dan migration history dilakukan secara read-only.
+
+### Baseline database
+
+- 59 migration tercatat pada Supabase production.
+- 39 tabel pada schema `public`; 39 mengaktifkan RLS.
+- 0 dari 39 tabel memiliki kolom `tenant_id`.
+- 99 policy RLS tercatat pada audit katalog.
+- 0 tabel menggunakan FORCE ROW LEVEL SECURITY.
+- 53 fungsi `SECURITY DEFINER`.
+- 7 fungsi `SECURITY DEFINER` dapat dieksekusi role `anon`; 40 dapat dieksekusi role `authenticated`.
+- Bucket Storage: `admission-docs` private, `media` public, dan `public-docs` public.
+- Supabase Security Advisor juga menandai 8 tabel RLS tanpa policy dan fitur leaked-password protection Auth yang belum aktif.
+
+Angka-angka ini adalah inventaris, bukan bukti bahwa semua objek rentan. Beberapa tabel tanpa policy mungkin memang sengaja hanya diakses melalui RPC/service role; beberapa fungsi publik diperlukan untuk PPDB dan validasi undangan. Setiap fungsi, grant, policy, dan pemanggilannya tetap harus ditinjau satu per satu sebelum tenant boundary diterapkan.
+
+### Rekonsiliasi migration history
+
+Pemeriksaan awal menemukan 59 file migrasi lokal dan 59 catatan production. Lima migrasi memiliki nama semantik yang sama tetapi timestamp file lokal berbeda dari versi yang tercatat di production. Hal ini berpotensi membuat Supabase CLI menganggap migrasi yang sudah diterapkan sebagai migrasi pending.
+
+Perbaikan repository dilakukan melalui PR #81 dan telah digabung setelah kedua pemeriksaan CI (`database-tests` dan `check`) lulus. Lima nama file dan referensi test sekarang mengikuti versi production. Pemeriksaan ulang setelah merge menunjukkan:
+
+- 59 file migrasi lokal dan 59 catatan production.
+- 0 versi production yang hilang dari repository.
+- 0 versi lokal tambahan yang tidak tercatat di production.
+
+Tidak ada migration repair, DDL, atau perubahan data production yang dilakukan dalam rekonsiliasi ini. File `20261123134224_school_identity.sql` yang kosong tetap dipertahankan karena versinya memang tercatat di production.
+
+### Implikasi untuk multi-tenancy
+
+RLS aktif pada semua tabel tidak sama dengan isolasi antar sekolah. Karena belum ada `tenant_id`, RBAC saat ini masih global, dan sejumlah RPC `SECURITY DEFINER` mengakses data tanpa konteks tenant, database belum siap menerima sekolah kedua. Fungsi PPDB publik, undangan guru/siswa, absensi, laporan, serta Storage harus masuk dalam inventaris tenant-boundary sebelum skema tenant diterapkan.
+
+### Langkah berikutnya
+
+1. Klasifikasikan 39 tabel menjadi global atau tenant-scoped.
+2. Petakan seluruh 53 fungsi `SECURITY DEFINER`, termasuk grants, pemanggil, dan dependensi RLS/Storage.
+3. Petakan 8 tabel RLS tanpa policy terhadap privilege table dan akses RPC/service role.
+4. Audit seluruh foreign key, unique constraint/index, trigger, view, Server Action, route, job, dan Storage path.
+5. Rancang migrasi additive serta fixture dua sekolah; jangan backfill atau mengubah production sebelum hasil uji lintas tenant lulus.
