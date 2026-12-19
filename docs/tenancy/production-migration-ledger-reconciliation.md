@@ -12,10 +12,12 @@ The production migration ledger and the merged repository migration files do not
 
 A read-only query of `supabase_migrations.schema_migrations` returned these latest tenant-related entries:
 
-| Version | Recorded name |
-|---|---|
-| `20261216092345` | `tenant_identity_membership` |
-| `20261216092129` | `tenant_identity_membership` |
+| Version | Recorded name | Statement count |
+|---|---|---:|
+| `20261216092345` | `tenant_identity_membership` | 0 |
+| `20261216092129` | `tenant_identity_membership` | 0 |
+
+Both records also have `created_by = NULL` and `idempotency_key = NULL`. Nearby successful migrations in the same ledger have non-zero statement counts. These two rows therefore contain no recorded SQL statements, but the ledger alone does not establish who or what created them.
 
 ### Repository migrations
 
@@ -43,7 +45,7 @@ This is consistent with the intended PR #85 and #87 migrations not having been a
 
 ## Interpretation and required response
 
-The audit establishes a migration-ledger/schema/repository discrepancy. It does **not** establish how the two unexpected ledger rows were created. Possible causes must not be guessed.
+The audit establishes a migration-ledger/schema/repository discrepancy. The two unexpected ledger rows have no recorded statements, creator, or idempotency key. Their origin remains unknown; they must not be assumed to represent a successful or failed execution of the tenant migrations.
 
 Until reconciled:
 
@@ -52,7 +54,7 @@ Until reconciled:
 3. Preserve the current migration ledger and production schema as evidence.
 4. Obtain a fresh database backup and separately back up required Storage objects before any repair or DDL.
 5. Compare the remote migration history, repository migration directory, and deployed schema from a controlled environment.
-6. Determine whether the two unexpected ledger entries represent empty/no-op records, renamed migration artifacts, or another deployment history. Only then prepare a reviewed reconciliation plan.
+6. Determine how the two empty ledger rows were created. Only then prepare a reviewed reconciliation plan.
 7. After reconciliation, apply the intended additive tenant foundation in a controlled sequence and verify catalog objects, grants, RLS, and helper behavior before any application cutover.
 
 ## Backup gate
