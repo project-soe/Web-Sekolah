@@ -74,7 +74,7 @@ A hostname resolver is deployed in PostgreSQL, but a database function alone doe
 
 ## Required implementation sequence
 
-1. **Architecture decision gate:** settle whether the commercial product is one shared Supabase project with many school tenants, or one Supabase project per school. The current database tenant registry and this repository's older `docs/saas-multitenant-architecture.md` describe shared-database tenancy. The operational infrastructure preference recorded separately is one Supabase project per school. These are materially different architectures; do not proceed with app wiring or further schema design until this conflict is resolved.
+1. **Architecture decision (resolved 2026-12-19):** the product will use one shared Supabase project for all schools, with database-level multi-tenancy. Every school-owned row, RPC, public query, cache entry, and Storage object must be scoped to a trusted school context. This supersedes the earlier one-project-per-school infrastructure preference.
 2. Establish a request-scoped tenant resolver and trusted host handling.
 3. Refactor public query accessors and cache keys to include tenant context.
 4. Refactor admin session/permission helpers to require an active school membership.
@@ -88,4 +88,4 @@ A hostname resolver is deployed in PostgreSQL, but a database function alone doe
 
 This review did not modify application source, production schema, data, memberships, roles, domains, or Storage objects. It did not select the first school tenant or enable tenant enforcement on operational tables.
 
-**Status: application integration is not ready; architecture decision and tenant-context plumbing are blocking prerequisites.**
+**Status: shared-database architecture is confirmed; application tenant-context plumbing, tenant-aware RLS, and isolation tests remain blocking prerequisites.**
