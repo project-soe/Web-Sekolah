@@ -2177,3 +2177,32 @@ reset role;
 
 \echo '20. Verify Stage 1C tenant context and scoped permissions'
 \i tests/database/tenant_context_helpers.sql
+
+\echo 'Prepare minimal tenant-owned table fixtures omitted by the focused legacy database suite'
+-- The isolated suite intentionally does not replay every production feature migration.
+-- Create skeletal relations only for absent tenant-owned tables so the additive
+-- ownership migration can be tested against the complete expected table inventory.
+do $tenant_scope_fixtures$
+declare
+  table_name text;
+begin
+  foreach table_name in array array[
+    'school_settings','school_profiles','site_settings','achievements',
+    'announcements','events','facilities','galleries','gallery_images',
+    'news','news_categories','student_portal_accounts',
+    'student_portal_invitations','student_portal_registration_requests',
+    'teacher_user_links','admission_status_events',
+    'admission_document_upload_authorizations'
+  ] loop
+    if to_regclass(format('public.%I', table_name)) is null then
+      execute format(
+        'create table public.%I (id uuid primary key default gen_random_uuid())',
+        table_name
+      );
+    end if;
+  end loop;
+end;
+$tenant_scope_fixtures$;
+
+\echo '21. Verify Stage 2B additive school ownership columns'
+\i tests/database/tenant_school_scope_columns.sql
