@@ -42,9 +42,12 @@ declare
 begin
   foreach table_name in array expected_tables loop
     if not exists (
-      select 1 from information_schema.columns
-      where table_schema='public' and information_schema.columns.table_name=tenant_school_scope_assertions.table_name
-        and column_name='school_id' and is_nullable='YES' and data_type='uuid'
+      select 1 from information_schema.columns as col
+      where col.table_schema='public'
+        and col.table_name=tenant_school_scope_assertions.table_name
+        and col.column_name='school_id'
+        and col.is_nullable='YES'
+        and col.data_type='uuid'
     ) then
       raise exception 'Expected nullable UUID school_id on public.%', table_name;
     end if;
