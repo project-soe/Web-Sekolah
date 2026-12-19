@@ -53,3 +53,14 @@ export function normalizeSchoolHostname(input: string | null | undefined): strin
     return null;
   }
 }
+
+
+/**
+ * Read only the Host header. Forwarded host headers are intentionally ignored
+ * until the deployment's trusted proxy boundary is explicitly configured.
+ */
+export function schoolHostnameFromHeaders(
+  requestHeaders: Pick<Headers, "get">,
+): string | null {
+  return normalizeSchoolHostname(requestHeaders.get("host"));
+}
