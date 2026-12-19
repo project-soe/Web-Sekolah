@@ -41,7 +41,7 @@ declare
   v_constraint_oid oid;
   v_child_columns text[];
   v_parent_columns text[];
-  v_delete_action "char";
+  v_delete_action text;
   expected_constraints constant text[] := array[
     'admission_applications_department_tenant_fkey',
     'admission_document_upload_authorizations_application_tenant_fkey',
@@ -109,7 +109,7 @@ begin
       ('teachers_department_tenant_fkey','teachers','department_id','departments','n')
     ) as expected_map(constraint_name,child_table,child_column,parent_table,delete_action)
   loop
-    select c.oid,c.confdeltype
+    select c.oid,c.confdeltype::text
       into v_constraint_oid,v_delete_action
     from pg_constraint c
     where c.connamespace='public'::regnamespace
@@ -139,7 +139,7 @@ begin
 
     if v_child_columns is distinct from array['school_id',expected.child_column]::text[]
       or v_parent_columns is distinct from array['school_id','id']::text[]
-      or v_delete_action is distinct from expected.delete_action::"char" then
+      or v_delete_action is distinct from expected.delete_action then
       raise exception 'Tenant FK % has unexpected columns or delete action: child %, parent %, delete %',
         expected.constraint_name,v_child_columns,v_parent_columns,v_delete_action;
     end if;
