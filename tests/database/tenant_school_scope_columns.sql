@@ -38,32 +38,32 @@ declare
     'admission_document_upload_authorizations',
     'activity_logs'
   ];
-  table_name text;
+  v_table_name text;
 begin
-  foreach table_name in array expected_tables loop
+  foreach v_table_name in array expected_tables loop
     if not exists (
       select 1 from information_schema.columns as col
       where col.table_schema='public'
-        and col.table_name=tenant_school_scope_assertions.table_name
+        and col.table_name=v_table_name
         and col.column_name='school_id'
         and col.is_nullable='YES'
         and col.data_type='uuid'
     ) then
-      raise exception 'Expected nullable UUID school_id on public.%', table_name;
+      raise exception 'Expected nullable UUID school_id on public.%', v_table_name;
     end if;
 
     if not exists (
       select 1 from pg_constraint c
       join pg_class r on r.oid=c.conrelid
       join pg_namespace n on n.oid=r.relnamespace
-      where n.nspname='public' and r.relname=table_name
-        and c.conname=table_name || '_school_id_fkey' and c.contype='f'
+      where n.nspname='public' and r.relname=v_table_name
+        and c.conname=v_table_name || '_school_id_fkey' and c.contype='f'
     ) then
-      raise exception 'Expected school_id foreign key on public.%', table_name;
+      raise exception 'Expected school_id foreign key on public.%', v_table_name;
     end if;
 
-    if to_regclass(format('public.%I', table_name || '_school_id_idx')) is null then
-      raise exception 'Expected school_id index on public.%', table_name;
+    if to_regclass(format('public.%I', v_table_name || '_school_id_idx')) is null then
+      raise exception 'Expected school_id index on public.%', v_table_name;
     end if;
   end loop;
 
