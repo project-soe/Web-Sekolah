@@ -1,92 +1,72 @@
 # Production migration ledger reconciliation — tenant foundation
 
-**Audit date:** 2026-12-19  
-**Project:** Web-Sekolah (`nofznzznzjsvnkrmzpwx`)  
-**Mode:** Read-only. No schema, data, Auth, Storage, or migration-history writes were performed.
+**Audit and execution date:** 2026-12-19  
+**Project:** Web-Sekolah (`nofznzznzjsvnkrmzpwx`)
 
-## Finding
+## Backup and restore gate
 
-The production migration ledger and the merged repository migration files do not agree for the tenant foundation.
+The current production backup and restore workflow completed successfully in GitHub Actions:
 
-### Production migration ledger
+- Workflow run: `50470742624` (run #5).
+- Database custom-format dump: successful.
+- Storage inventory and download: successful (23 objects).
+- Database and Storage encryption/checksum: successful.
+- Decryption, archive validation, isolated PostgreSQL restore, and post-restore verification: successful.
+- Encrypted artifact: `web-sekolah-production-backup-50470742624`, retained until 2027-01-18.
 
-A read-only query of `supabase_migrations.schema_migrations` returned these latest tenant-related entries:
+This is the first verified current production DB + Storage backup accepted for the tenant migration work. The older 2026-12-01 archive is historical only.
 
-| Version | Recorded name | Statement count |
-|---|---|---:|
-| `20261216092345` | `tenant_identity_membership` | 0 |
-| `20261216092129` | `tenant_identity_membership` | 0 |
+## Initial migration inventory finding
 
-Both records also have `created_by = NULL` and `idempotency_key = NULL`. Nearby successful migrations in the same ledger have non-zero statement counts. These two rows therefore contain no recorded SQL statements, but the ledger alone does not establish who or what created them.
+At the start of this reconciliation, GitHub `main` had 61 SQL migration files and production had 61 ledger entries. There were 59 exact version/name matches, two repository-only tenant migration files, and two production-only ledger rows. The two unexpected rows had zero statements, NULL creator, and NULL idempotency key. The repository also contained the expected empty migration file `20261123134224_school_identity.sql`, which remains matched to its production ledger entry.
 
-### Repository migrations
+Live catalog checks confirmed that none of the planned tenant tables or helper functions existed before the work below. The legacy RBAC tables and data remained present.
 
-The merged `main` branch contains:
+## Migration-history reconciliation
 
-- `20261216092532_tenant_identity_membership.sql` — PR #85, merged.
-- `20261216095246_tenant_context_helpers.sql` — PR #87, merged.
+After verifying the empty rows and confirming the associated tenant schema objects were absent, only these two orphan ledger rows were removed:
 
-The two versions recorded in production (`20261216092129` and `20261216092345`) do not have matching migration files at those paths in the current repository.
+- `20261216092129 / tenant_identity_membership` — zero statements.
+- `20261216092345 / tenant_identity_membership` — zero statements.
 
-### Live catalog verification
+The empty `20261123134224_school_identity` row was retained because it has a matching empty repository migration file.
 
-Read-only `to_regclass` / `to_regprocedure` checks against production returned NULL for all of the following:
+After reconciliation, production had 59 migration records, 59 unique versions, and one expected empty statement record. No legacy application data, Auth records, Storage objects, or RBAC rows were changed by the ledger cleanup.
 
-- `public.schools`
-- `public.school_domains`
-- `public.school_memberships`
-- `public.school_membership_roles`
-- `public.platform_user_roles`
-- `public.resolve_school_by_hostname(text)`
-- `public.my_school_access(uuid)`
-- `public.has_school_permission(uuid,text)`
+## Tenant foundation deployed
 
-This is consistent with the intended PR #85 and #87 migrations not having been applied to the live schema, despite the two differently versioned ledger rows carrying the same migration name.
+The following additive migrations were then applied to production:
 
-## Interpretation and required response
+| Production version | Migration | Purpose |
+|---|---|---|
+| `20261219093344` | `tenant_identity_membership` | Adds schools, domains, memberships, school roles, platform roles, trigger, and RLS enablement. |
+| `20261219093359` | `tenant_context_helpers` | Adds verified-hostname resolution and membership-scoped access/permission helpers. |
+| `20261219093521` | `tenant_hostname_validation_hardening` | Corrects consecutive-dot hostname validation in the table constraint and resolver. |
 
-The audit establishes a migration-ledger/schema/repository discrepancy. The two unexpected ledger rows have no recorded statements, creator, or idempotency key. Their origin remains unknown; they must not be assumed to represent a successful or failed execution of the tenant migrations.
+The first two migrations were applied additively. They did not backfill legacy `user_roles`, change existing global authorization, or move operational records. The third migration was added after a live SQL check found the original escaped regex did not reject consecutive dots; the corrected constraint and resolver were applied and tested.
 
-Until reconciled:
+## Production verification
 
-1. Do not run `supabase db push`, `migration repair`, `db reset`, or manually insert/delete migration-history rows.
-2. Do not apply tenant foundation migrations to production.
-3. Preserve the current migration ledger and production schema as evidence.
-4. Obtain a fresh database backup and separately back up required Storage objects before any repair or DDL.
-5. Compare the remote migration history, repository migration directory, and deployed schema from a controlled environment.
-6. Determine how the two empty ledger rows were created. Only then prepare a reviewed reconciliation plan.
-7. After reconciliation, apply the intended additive tenant foundation in a controlled sequence and verify catalog objects, grants, RLS, and helper behavior before any application cutover.
+- All five tenant tables exist and have RLS enabled.
+- `resolve_school_by_hostname(text)` is executable by `anon`, `authenticated`, and `service_role`; it returns only an active school for a verified hostname.
+- `my_school_access(uuid)` and `has_school_permission(uuid,text)` are executable by `authenticated` and `service_role`, not `anon`.
+- The trigger function that blocks platform-wide roles from school memberships is not executable by `anon` or `authenticated`.
+- A transaction-scoped live test verified valid hostname resolution, rejection of pending and malformed hostnames, active-member access, denial for non-members, tenant-scoped permission checks, and rejection of platform-role assignment. The test transaction was rolled back; no fixture rows remain.
+- Legacy RBAC remains intact: `users`, `roles`, `permissions`, `role_permissions`, and `user_roles` are present with their existing data.
 
-## Backup gate
+The public hostname resolver is intentionally a `SECURITY DEFINER` function because the tenant tables have no direct anon read grants or policies. Its search path is empty and it exposes only the public identity of an active tenant mapped to a verified hostname. Supabase Security Advisor reports this expected public resolver among its generic SECURITY DEFINER findings; existing PPDB and invitation RPC findings are separate pre-existing items and require their own review.
 
-The successful restore CI run currently recorded for this project tested the encrypted **2026-12-01** archive. That archive predates the 2026-12-16 tenant audit and is not a current pre-migration backup.
+## Current boundary and next stage
 
-Supabase Storage objects are not included in a database backup. Storage objects must be inventoried and backed up separately.
+**Stage 1A/1C schema foundation is now deployed. Application cutover and data backfill are NOT complete.**
 
-**Status: production tenant migration deployment remains blocked.** This document records findings only; it does not repair or mutate production.
+Do not yet:
+- create or activate the first production school tenant;
+- infer verified domain ownership from the `school_settings.website` field;
+- bulk-copy legacy global roles into school memberships;
+- add tenant_id columns/backfill operational records;
+- switch existing RPCs, routes, sessions, Storage policies, or RLS to tenant enforcement.
 
+Next work is a read-only row-level mapping manifest for existing accounts and operational records, plus the application call-site audit. The candidate identity from the prior dry run was SMK Negeri 4 OKU (NPSN 10604742), but that remains a candidate until the mapping and owner confirmation gates are completed.
 
-## Full migration inventory comparison — 2026-12-19
-
-A complete read-only comparison was performed using the recursive Git tree for the current `main` branch and the Supabase migration listing.
-
-- Repository SQL migration files: **61**
-- Production migration ledger entries: **61**
-- Versions present in both: **59**
-- Versions with a matching version but a different recorded name: **0**
-- Repository-only versions: **2**
-- Production-only versions: **2**
-
-The two repository-only migrations are:
-
-- `20261216092532_tenant_identity_membership.sql`
-- `20261216095246_tenant_context_helpers.sql`
-
-The two production-only ledger entries are:
-
-- `20261216092129` / `tenant_identity_membership` — zero statements
-- `20261216092345` / `tenant_identity_membership` — zero statements
-
-All other 59 production versions have a corresponding repository SQL file with the same migration name. The inventory comparison found no duplicate version identifiers in either list.
-
-This confirms the mismatch is isolated to the two unexpected empty production ledger entries and the two intended tenant migrations not yet recorded in production. It does **not** authorize deleting, repairing, or inserting ledger rows. Production remains unchanged and deployment remains blocked pending a fresh database plus Storage backup and a reviewed reconciliation procedure.
+The migration filenames in GitHub must match the actual production versions listed above. The migration tests are updated to apply those exact files and include regression coverage for malformed hostnames.

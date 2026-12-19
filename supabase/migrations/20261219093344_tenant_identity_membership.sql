@@ -102,7 +102,6 @@ create table public.platform_user_roles (
 create index platform_user_roles_role_code_idx
   on public.platform_user_roles (role_code);
 
--- School-level assignments must never contain platform-wide roles.
 create function public.prevent_platform_role_in_school_membership()
 returns trigger
 language plpgsql
@@ -112,19 +111,13 @@ as $$
 declare
   role_slug text;
 begin
-  select r.slug
-    into role_slug
-    from public.roles as r
-   where r.id = new.role_id;
-
+  select r.slug into role_slug from public.roles as r where r.id = new.role_id;
   if role_slug is null then
     raise exception 'Unknown role id for school membership';
   end if;
-
   if role_slug in ('super_admin', 'superadmin', 'platform_support') then
     raise exception 'Platform roles cannot be assigned to school memberships';
   end if;
-
   return new;
 end;
 $$;
@@ -132,26 +125,17 @@ $$;
 revoke all on function public.prevent_platform_role_in_school_membership() from public, anon, authenticated;
 
 create trigger school_membership_roles_reject_platform_roles
-before insert or update of role_id
-on public.school_membership_roles
-for each row
-execute function public.prevent_platform_role_in_school_membership();
+before insert or update of role_id on public.school_membership_roles
+for each row execute function public.prevent_platform_role_in_school_membership();
 
--- RLS is enabled immediately. No anon/authenticated grants or policies are added
--- until tenant-aware authorization and access paths are implemented in later stages.
 alter table public.schools enable row level security;
 alter table public.school_domains enable row level security;
 alter table public.school_memberships enable row level security;
 alter table public.school_membership_roles enable row level security;
 alter table public.platform_user_roles enable row level security;
 
-comment on table public.schools is
-  'Tenant registry for the shared Web Sekolah application. Stage 1A foundation.';
-comment on table public.school_domains is
-  'Verified hostnames mapped to a school tenant; hostname normalization is performed by the application.';
-comment on table public.school_memberships is
-  'User membership in a school tenant. A global user may have memberships in multiple schools.';
-comment on table public.school_membership_roles is
-  'School-scoped role assignments. Platform roles are rejected by trigger.';
-comment on table public.platform_user_roles is
-  'Platform-wide roles, intentionally separate from school membership roles.';
+comment on table public.schools is 'Tenant registry for the shared Web Sekolah application. Stage 1A foundation.';
+comment on table public.school_domains is 'Verified hostnames mapped to a school tenant; hostname normalization is performed by the application.';
+comment on table public.school_memberships is 'User membership in a school tenant. A global user may have memberships in multiple schools.';
+comment on table public.school_membership_roles is 'School-scoped role assignments. Platform roles are rejected by trigger.';
+comment on table public.platform_user_roles is 'Platform-wide roles, intentionally separate from school membership roles.';

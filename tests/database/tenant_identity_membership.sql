@@ -1,5 +1,5 @@
 \echo '19. Verify additive tenant identity, multi-school membership, and isolation constraints'
-\i supabase/migrations/20261216092532_tenant_identity_membership.sql
+\i supabase/migrations/20261219093344_tenant_identity_membership.sql
 
 -- The isolated bootstrap catalog omits platform roles; seed the legacy role used by the trigger assertion.
 insert into public.roles (slug, name, is_system)

@@ -97,8 +97,6 @@ as $$
   );
 $$;
 
--- No PUBLIC execute. Hostname lookup is intentionally public but returns only
--- the active tenant's public identity; access helpers are authenticated-only.
 revoke all on function public.resolve_school_by_hostname(text) from public;
 revoke all on function public.my_school_access(uuid) from public, anon;
 revoke all on function public.has_school_permission(uuid, text) from public, anon;
