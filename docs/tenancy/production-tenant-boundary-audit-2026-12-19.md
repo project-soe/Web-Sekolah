@@ -130,9 +130,9 @@ The following are school content or operational data and need a tenant key, tena
 
 The live catalog currently has global unique keys that must be reviewed before adding a second school. Likely tenant-scoped candidates include:
 
-- Academic/content slugs and names: `academic_years.name`, `departments.slug`, `teachers.slug`, `achievements.slug`, `announcements.slug`, `events.slug`, `facilities.slug`, `galleries.slug`, `news.slug`, `news_categories.name/slug`.
+- Academic/content slugs and names: `academic_years.name`, the one-active-academic-year partial index, `departments.slug`, `teachers.slug`, `achievements.slug`, `announcements.slug`, `events.slug`, `facilities.slug`, `galleries.slug`, `news.slug`, `news_categories.name/slug`.
 - School-specific identifiers: `students.nis`, `students.nisn`, `admission_applications.application_number`.
-- Relationship uniqueness: `student_class_enrollments(student_id, academic_year_id)`, `attendance_sessions(class_group_id, attendance_date)`, teacher/student account links and open-invitation indexes.
+- Relationship uniqueness: `student_class_enrollments(student_id, academic_year_id)`, `attendance_sessions(class_group_id, attendance_date)`, `student_portal_registration_requests.user_id`, teacher/student account links, and open-invitation indexes.
 - Singleton keys: boolean primary keys on `school_settings`, `school_profiles`, and `admissions_settings`; `site_settings.key` currently has a global primary key.
 
 Global identity/catalog keys such as `users.email`, `roles.slug`, `permissions.code`, and `school_domains.hostname` should remain global where that is the intended product rule. Storage object paths may remain globally unique if the path itself contains the tenant prefix.
