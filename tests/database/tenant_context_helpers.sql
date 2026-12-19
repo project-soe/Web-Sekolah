@@ -1,5 +1,6 @@
 \echo 'Verify Stage 1C trusted hostname resolution and scoped school permissions'
-\i supabase/migrations/20261216095246_tenant_context_helpers.sql
+\i supabase/migrations/20261219093359_tenant_context_helpers.sql
+\i supabase/migrations/20261219093521_tenant_hostname_validation_hardening.sql
 
 insert into public.schools (id, slug, name, status) values
  ('b1000000-0000-4000-8000-000000000001', 'context-alpha', 'Context Alpha', 'active'),
@@ -68,6 +69,15 @@ begin
  if (select count(*) from public.resolve_school_by_hostname('pending.context.example.test')) <> 0 then
   raise exception 'Pending hostname must not resolve';
  end if;
+ if (select count(*) from public.resolve_school_by_hostname('bad..context.example.test')) <> 0 then
+  raise exception 'Malformed consecutive-dot hostname must not resolve';
+ end if;
+ begin
+  insert into public.school_domains (school_id, hostname, status)
+  values ('b1000000-0000-4000-8000-000000000001', 'bad..context.example.test', 'pending');
+  raise exception 'Malformed consecutive-dot hostname unexpectedly passed the database constraint';
+ exception when check_violation then null;
+ end;
  if (select count(*) from public.resolve_school_by_hostname('alpha.context.example.test:443')) <> 0 then
   raise exception 'Resolver must reject a hostname containing a port';
  end if;
