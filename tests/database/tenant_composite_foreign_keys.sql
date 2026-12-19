@@ -44,7 +44,7 @@ declare
   v_delete_action text;
   expected_constraints constant text[] := array[
     'admission_applications_department_tenant_fkey',
-    'admission_document_upload_authorizations_application_tenant_fkey',
+    'admission_doc_upload_auth_application_tenant_fkey',
     'admission_documents_application_tenant_fkey',
     'admission_status_events_application_tenant_fkey',
     'attendance_entries_session_tenant_fkey',
@@ -78,7 +78,7 @@ begin
   for expected in
     select * from (values
       ('admission_applications_department_tenant_fkey','admission_applications','department_id','departments','n'),
-      ('admission_document_upload_authorizations_application_tenant_fkey','admission_document_upload_authorizations','application_id','admission_applications','c'),
+      ('admission_doc_upload_auth_application_tenant_fkey','admission_document_upload_authorizations','application_id','admission_applications','c'),
       ('admission_documents_application_tenant_fkey','admission_documents','application_id','admission_applications','c'),
       ('admission_status_events_application_tenant_fkey','admission_status_events','application_id','admission_applications','c'),
       ('attendance_entries_session_tenant_fkey','attendance_entries','session_id','attendance_sessions','r'),
