@@ -1,0 +1,64 @@
+# Production migration ledger reconciliation — tenant foundation
+
+**Audit date:** 2026-12-19  
+**Project:** Web-Sekolah (`nofznzznzjsvnkrmzpwx`)  
+**Mode:** Read-only. No schema, data, Auth, Storage, or migration-history writes were performed.
+
+## Finding
+
+The production migration ledger and the merged repository migration files do not agree for the tenant foundation.
+
+### Production migration ledger
+
+A read-only query of `supabase_migrations.schema_migrations` returned these latest tenant-related entries:
+
+| Version | Recorded name |
+|---|---|
+| `20261216092345` | `tenant_identity_membership` |
+| `20261216092129` | `tenant_identity_membership` |
+
+### Repository migrations
+
+The merged `main` branch contains:
+
+- `20261216092532_tenant_identity_membership.sql` — PR #85, merged.
+- `20261216095246_tenant_context_helpers.sql` — PR #87, merged.
+
+The two versions recorded in production (`20261216092129` and `20261216092345`) do not have matching migration files at those paths in the current repository.
+
+### Live catalog verification
+
+Read-only `to_regclass` / `to_regprocedure` checks against production returned NULL for all of the following:
+
+- `public.schools`
+- `public.school_domains`
+- `public.school_memberships`
+- `public.school_membership_roles`
+- `public.platform_user_roles`
+- `public.resolve_school_by_hostname(text)`
+- `public.my_school_access(uuid)`
+- `public.has_school_permission(uuid,text)`
+
+This is consistent with the intended PR #85 and #87 migrations not having been applied to the live schema, despite the two differently versioned ledger rows carrying the same migration name.
+
+## Interpretation and required response
+
+The audit establishes a migration-ledger/schema/repository discrepancy. It does **not** establish how the two unexpected ledger rows were created. Possible causes must not be guessed.
+
+Until reconciled:
+
+1. Do not run `supabase db push`, `migration repair`, `db reset`, or manually insert/delete migration-history rows.
+2. Do not apply tenant foundation migrations to production.
+3. Preserve the current migration ledger and production schema as evidence.
+4. Obtain a fresh database backup and separately back up required Storage objects before any repair or DDL.
+5. Compare the remote migration history, repository migration directory, and deployed schema from a controlled environment.
+6. Determine whether the two unexpected ledger entries represent empty/no-op records, renamed migration artifacts, or another deployment history. Only then prepare a reviewed reconciliation plan.
+7. After reconciliation, apply the intended additive tenant foundation in a controlled sequence and verify catalog objects, grants, RLS, and helper behavior before any application cutover.
+
+## Backup gate
+
+The successful restore CI run currently recorded for this project tested the encrypted **2026-12-01** archive. That archive predates the 2026-12-16 tenant audit and is not a current pre-migration backup.
+
+Supabase Storage objects are not included in a database backup. Storage objects must be inventoried and backed up separately.
+
+**Status: production tenant migration deployment remains blocked.** This document records findings only; it does not repair or mutate production.
