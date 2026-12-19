@@ -2177,3 +2177,6 @@ reset role;
 
 \echo '20. Verify Stage 1C tenant context and scoped permissions'
 \i tests/database/tenant_context_helpers.sql
+
+\echo '21. Verify Stage 2B additive school ownership columns'
+\i tests/database/tenant_school_scope_columns.sql
