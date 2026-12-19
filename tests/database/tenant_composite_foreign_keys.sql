@@ -37,7 +37,12 @@ alter table public.teachers add column if not exists department_id uuid;
 
 do $tenant_composite_foreign_key_catalog_assertions$
 declare
-  expected_constraints text[] := array[
+  expected record;
+  v_constraint_oid oid;
+  v_child_columns text[];
+  v_parent_columns text[];
+  v_delete_action "char";
+  expected_constraints constant text[] := array[
     'admission_applications_department_tenant_fkey',
     'admission_document_upload_authorizations_application_tenant_fkey',
     'admission_documents_application_tenant_fkey',
@@ -69,27 +74,82 @@ declare
     'students_department_tenant_fkey',
     'teachers_department_tenant_fkey'
   ];
-  v_count integer;
 begin
-  select count(*) into v_count
-  from pg_constraint
-  where connamespace='public'::regnamespace
-    and contype='f'
-    and conname = any(expected_constraints)
-    and not convalidated;
+  for expected in
+    select * from (values
+      ('admission_applications_department_tenant_fkey','admission_applications','department_id','departments','n'),
+      ('admission_document_upload_authorizations_application_tenant_fkey','admission_document_upload_authorizations','application_id','admission_applications','c'),
+      ('admission_documents_application_tenant_fkey','admission_documents','application_id','admission_applications','c'),
+      ('admission_status_events_application_tenant_fkey','admission_status_events','application_id','admission_applications','c'),
+      ('attendance_entries_session_tenant_fkey','attendance_entries','session_id','attendance_sessions','r'),
+      ('attendance_entries_student_tenant_fkey','attendance_entries','student_id','students','r'),
+      ('attendance_entries_enrollment_tenant_fkey','attendance_entries','enrollment_id','student_class_enrollments','r'),
+      ('attendance_entry_history_entry_tenant_fkey','attendance_entry_history','entry_id','attendance_entries','r'),
+      ('attendance_sessions_academic_year_tenant_fkey','attendance_sessions','academic_year_id','academic_years','r'),
+      ('attendance_sessions_class_group_tenant_fkey','attendance_sessions','class_group_id','class_groups','r'),
+      ('class_groups_academic_year_tenant_fkey','class_groups','academic_year_id','academic_years','r'),
+      ('class_groups_department_tenant_fkey','class_groups','department_id','departments','r'),
+      ('class_groups_homeroom_teacher_tenant_fkey','class_groups','homeroom_teacher_id','teachers','n'),
+      ('gallery_images_gallery_tenant_fkey','gallery_images','gallery_id','galleries','c'),
+      ('news_category_tenant_fkey','news','category_id','news_categories','n'),
+      ('student_class_enrollments_student_tenant_fkey','student_class_enrollments','student_id','students','r'),
+      ('student_class_enrollments_academic_year_tenant_fkey','student_class_enrollments','academic_year_id','academic_years','r'),
+      ('student_class_enrollments_class_group_tenant_fkey','student_class_enrollments','class_group_id','class_groups','r'),
+      ('student_class_history_student_tenant_fkey','student_class_history','student_id','students','r'),
+      ('student_class_history_academic_year_tenant_fkey','student_class_history','academic_year_id','academic_years','r'),
+      ('student_class_history_enrollment_tenant_fkey','student_class_history','enrollment_id','student_class_enrollments','r'),
+      ('student_class_history_new_class_group_tenant_fkey','student_class_history','new_class_group_id','class_groups','r'),
+      ('student_class_history_old_class_group_tenant_fkey','student_class_history','old_class_group_id','class_groups','r'),
+      ('student_status_history_student_tenant_fkey','student_status_history','student_id','students','r'),
+      ('student_portal_accounts_student_tenant_fkey','student_portal_accounts','student_id','students','r'),
+      ('student_portal_invitations_student_tenant_fkey','student_portal_invitations','student_id','students','c'),
+      ('teacher_account_invitations_teacher_tenant_fkey','teacher_account_invitations','teacher_id','teachers','r'),
+      ('teacher_user_links_teacher_tenant_fkey','teacher_user_links','teacher_id','teachers','r'),
+      ('students_department_tenant_fkey','students','department_id','departments','r'),
+      ('teachers_department_tenant_fkey','teachers','department_id','departments','n')
+    ) as expected_map(constraint_name,child_table,child_column,parent_table,delete_action)
+  loop
+    select c.oid,c.confdeltype
+      into v_constraint_oid,v_delete_action
+    from pg_constraint c
+    where c.connamespace='public'::regnamespace
+      and c.conname=expected.constraint_name
+      and c.contype='f'
+      and not c.convalidated
+      and c.conrelid=format('public.%I',expected.child_table)::regclass
+      and c.confrelid=format('public.%I',expected.parent_table)::regclass;
 
-  if v_count <> cardinality(expected_constraints) then
-    raise exception 'Expected % NOT VALID tenant foreign keys, found %',
-      cardinality(expected_constraints), v_count;
-  end if;
+    if v_constraint_oid is null then
+      raise exception 'Missing or incorrectly validated tenant FK %',expected.constraint_name;
+    end if;
 
-  if exists (
-    select 1 from pg_constraint
-    where connamespace='public'::regnamespace
-      and conname = any(expected_constraints)
-      and confdeltype not in ('a','r','c','n')
-  ) then
-    raise exception 'Unexpected delete action on tenant foreign key';
+    select array_agg(a.attname::text order by k.ordinality)
+      into v_child_columns
+    from pg_constraint c
+    cross join lateral unnest(c.conkey) with ordinality k(attnum,ordinality)
+    join pg_attribute a on a.attrelid=c.conrelid and a.attnum=k.attnum
+    where c.oid=v_constraint_oid;
+
+    select array_agg(a.attname::text order by k.ordinality)
+      into v_parent_columns
+    from pg_constraint c
+    cross join lateral unnest(c.confkey) with ordinality k(attnum,ordinality)
+    join pg_attribute a on a.attrelid=c.confrelid and a.attnum=k.attnum
+    where c.oid=v_constraint_oid;
+
+    if v_child_columns is distinct from array['school_id',expected.child_column]::text[]
+      or v_parent_columns is distinct from array['school_id','id']::text[]
+      or v_delete_action is distinct from expected.delete_action::"char" then
+      raise exception 'Tenant FK % has unexpected columns or delete action: child %, parent %, delete %',
+        expected.constraint_name,v_child_columns,v_parent_columns,v_delete_action;
+    end if;
+  end loop;
+
+  if (select count(*) from pg_constraint
+      where connamespace='public'::regnamespace
+        and conname=any(expected_constraints)
+        and contype='f') <> cardinality(expected_constraints) then
+    raise exception 'Unexpected count of Stage 2D tenant foreign keys';
   end if;
 end;
 $tenant_composite_foreign_key_catalog_assertions$;
