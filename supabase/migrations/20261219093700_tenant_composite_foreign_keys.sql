@@ -10,7 +10,7 @@ alter table public.admission_applications
   on delete set null (department_id) not valid;
 
 alter table public.admission_document_upload_authorizations
-  add constraint admission_document_upload_authorizations_application_tenant_fkey
+  add constraint admission_doc_upload_auth_application_tenant_fkey
   foreign key (school_id, application_id)
   references public.admission_applications (school_id, id)
   on delete cascade not valid;
