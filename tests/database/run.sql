@@ -2206,3 +2206,6 @@ $tenant_scope_fixtures$;
 
 \echo '21. Verify Stage 2B additive school ownership columns'
 \i tests/database/tenant_school_scope_columns.sql
+
+\echo '22. Verify Stage 2C composite tenant identity keys'
+\i tests/database/tenant_composite_identity_keys.sql
