@@ -64,3 +64,29 @@ The successful restore CI run currently recorded for this project tested the enc
 Supabase Storage objects are not included in a database backup. Storage objects must be inventoried and backed up separately.
 
 **Status: production tenant migration deployment remains blocked.** This document records findings only; it does not repair or mutate production.
+
+
+## Full migration inventory comparison — 2026-12-19
+
+A complete read-only comparison was performed using the recursive Git tree for the current `main` branch and the Supabase migration listing.
+
+- Repository SQL migration files: **61**
+- Production migration ledger entries: **61**
+- Versions present in both: **59**
+- Versions with a matching version but a different recorded name: **0**
+- Repository-only versions: **2**
+- Production-only versions: **2**
+
+The two repository-only migrations are:
+
+- `20261216092532_tenant_identity_membership.sql`
+- `20261216095246_tenant_context_helpers.sql`
+
+The two production-only ledger entries are:
+
+- `20261216092129` / `tenant_identity_membership` — zero statements
+- `20261216092345` / `tenant_identity_membership` — zero statements
+
+All other 59 production versions have a corresponding repository SQL file with the same migration name. The inventory comparison found no duplicate version identifiers in either list.
+
+This confirms the mismatch is isolated to the two unexpected empty production ledger entries and the two intended tenant migrations not yet recorded in production. It does **not** authorize deleting, repairing, or inserting ledger rows. Production remains unchanged and deployment remains blocked pending a fresh database plus Storage backup and a reviewed reconciliation procedure.
