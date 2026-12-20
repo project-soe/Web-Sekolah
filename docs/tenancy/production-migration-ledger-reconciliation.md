@@ -70,3 +70,21 @@ Do not yet:
 Next work is a read-only row-level mapping manifest for existing accounts and operational records, plus the application call-site audit. The candidate identity from the prior dry run was SMK Negeri 4 OKU (NPSN 10604742), but that remains a candidate until the mapping and owner confirmation gates are completed.
 
 The migration filenames in GitHub must match the actual production versions listed above. The migration tests are updated to apply those exact files and include regression coverage for malformed hostnames.
+
+
+## Follow-up ledger synchronization — 2026-12-20
+
+A fresh read-only comparison after the platform access RPC deployment found 66 SQL migration files in GitHub `main` and 66 production ledger entries. There were no repository-only or production-only migration names. The expected empty `20261123134224_school_identity.sql` file remains paired with its empty production ledger entry.
+
+Four migrations had been applied to production through the Supabase migration API, which recorded the actual application timestamp as the ledger version rather than the earlier local filename timestamp. Their SQL contents were already deployed and verified; **do not reapply them**. The repository filenames are being aligned to the exact production ledger versions without changing SQL contents:
+
+| Previous repository filename version | Production ledger version | Migration |
+|---|---|---|
+| `20261219093600` | `20261219135048` | `additive_school_scope_columns` |
+| `20261219093610` | `20261219141052` | `tenant_composite_identity_keys` |
+| `20261219093700` | `20261220061446` | `tenant_composite_foreign_keys` |
+| `20261220100000` | `20261220130334` | `platform_access_rpc` |
+
+This is a repository filename/documentation synchronization only. It does not execute SQL, alter production schema/data, repair or rewrite the production migration ledger, or activate any tenant. The earlier `school_identity` pair remains exact: the non-empty `20261123133817` migration and the expected empty `20261123134224` migration both have matching production entries.
+
+After this change is merged, rerun the migration inventory and confirm exact version/name parity before any subsequent schema deployment.
