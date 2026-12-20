@@ -2209,3 +2209,6 @@ $tenant_scope_fixtures$;
 
 \echo '22. Verify Stage 2C composite tenant identity keys'
 \i tests/database/tenant_composite_identity_keys.sql
+
+\echo '23. Verify Stage 2D same-school composite foreign keys'
+\i tests/database/tenant_composite_foreign_keys.sql
