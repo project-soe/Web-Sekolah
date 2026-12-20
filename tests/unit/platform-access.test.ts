@@ -28,3 +28,17 @@ describe("parsePlatformAccess", () => {
     expect(hasPlatformRole(access!, "platform_support")).toBe(false);
   });
 });
+
+ 
+describe("platform role guard contract", () => {
+  it("does not treat a school-only role as a platform role", () => {
+    expect(parsePlatformAccess({ role_codes: ["school_admin"] })).toBeNull();
+  });
+
+  it("does not treat super_admin and platform_support as interchangeable", () => {
+    const support = parsePlatformAccess({ role_codes: ["platform_support"] });
+    expect(support).not.toBeNull();
+    expect(hasPlatformRole(support!, "platform_support")).toBe(true);
+    expect(hasPlatformRole(support!, "super_admin")).toBe(false);
+  });
+});
