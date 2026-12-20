@@ -2215,3 +2215,6 @@ $tenant_scope_fixtures$;
 
 \echo '24. Verify two-school RBAC isolation and platform-role separation'
 \i tests/database/tenant_two_school_rbac_isolation.sql
+
+\echo '25. Verify platform session and school membership remain separate'
+\i tests/database/platform_session_isolation.sql
