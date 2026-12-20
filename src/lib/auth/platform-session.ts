@@ -1,10 +1,12 @@
 import "server-only";
 
 import { cache } from "react";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import {
   parsePlatformAccess,
   type PlatformAccess,
+  type PlatformRole,
 } from "@/lib/rbac/platform-access";
 
 export type PlatformSession = {
@@ -42,3 +44,14 @@ export const getPlatformSession = cache(async (): Promise<PlatformSession | null
     return null;
   }
 });
+
+ 
+/** Require a platform role; never falls back to school or legacy global RBAC. */
+export async function requirePlatformRole(role: PlatformRole) {
+  const session = await getPlatformSession();
+  if (!session) redirect("/login");
+  if (!session.access.role_codes.includes(role)) {
+    redirect("/login?akses=ditolak");
+  }
+  return session;
+}
