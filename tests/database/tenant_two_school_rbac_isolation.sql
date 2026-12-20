@@ -1,4 +1,4 @@
-\\echo '24. Verify two-school RBAC isolation and platform-role separation'
+\echo '24. Verify two-school RBAC isolation and platform-role separation'
 
 insert into public.roles (slug, name, is_system)
 values ('super_admin', 'Super Admin', true)
@@ -119,4 +119,4 @@ begin
 end;
 $platform_role_separation$;
 
-\\echo 'Two-school RBAC isolation assertions passed.'
+\echo 'Two-school RBAC isolation assertions passed.'
