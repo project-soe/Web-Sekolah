@@ -2212,3 +2212,6 @@ $tenant_scope_fixtures$;
 
 \echo '23. Verify Stage 2D same-school composite foreign keys'
 \i tests/database/tenant_composite_foreign_keys.sql
+
+\echo '24. Verify two-school RBAC isolation and platform-role separation'
+\i tests/database/tenant_two_school_rbac_isolation.sql
