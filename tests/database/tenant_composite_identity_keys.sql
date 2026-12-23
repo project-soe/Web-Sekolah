@@ -1,5 +1,5 @@
 \echo '22. Verify Stage 2C composite tenant identity keys'
-\i supabase/migrations/20261219093610_tenant_composite_identity_keys.sql
+\i supabase/migrations/20261219141052_tenant_composite_identity_keys.sql
 
 do $tenant_composite_identity_assertions$
 declare
