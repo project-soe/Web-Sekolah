@@ -1,91 +1,104 @@
 # Application entry-point and tenant-context audit
 
-**Date:** 2026-12-19  
-**Repository baseline:** `main` at `db5ae67d625b8cdf291ccf236f6fa06e62f82219`  
-**Scope:** Static source review of Supabase client factories, public queries, admin authorization, PPDB actions, Storage paths, and hostname middleware entry points. This is a code audit, not a production change.
+**Updated:** 2026-12-23  
+**Repository baseline:** `main` after PR #120 (merge commit `7f7987e63c1a9f1fc53b68153fe178f591a77c42`).  
+**Scope:** Read-only source verification of Supabase clients, hostname resolution, school/platform sessions, admin route guard, public query/cache behavior, representative write actions, PPDB, and Storage. No production mutation was performed.
 
 ## Executive summary
 
-The tenant database helpers deployed in production are not yet integrated into the Next.js application.
+The application has made partial progress since the 2026-12-19 baseline:
 
-The current app has a single global Supabase project configuration and creates clients without a resolved school context. Public query functions do not accept a tenant identifier, admin authorization uses the legacy global permission model, and Storage object paths are not tenant-prefixed.
+- A request-scoped hostname resolver exists.
+- A school membership session exists and calls `my_school_access(school_id)`.
+- A separate platform session exists and calls `my_platform_access()`.
+- The isolated `/platform` layout uses `requirePlatformRole("super_admin")`.
 
-**Do not enable operational tenant RLS or backfill `school_id` yet.** Doing so before these application paths are migrated would either break current flows or leave cross-school access paths.
+However, **the operational application has not been cut over to tenant authorization**:
 
-## Confirmed code findings
+- `/admin` still calls legacy `requireAdmin()`, which uses global `my_access()`.
+- Representative student and attendance write actions still use global `getSession()` and `can()`.
+- Public query accessors remain tenant-agnostic and use React `cache()` without a school key.
+- School settings, theme, and PPDB settings remain singleton/global assumptions.
+- Tenant resolver and school session are explicitly opt-in; no active `src/proxy.ts` is present (`src/proxy.ts.off` remains inactive).
+- Storage upload paths and authorization still need a tenant-aware design and two-school tests.
 
-### 1. Supabase clients are global
+**Decision: do not activate tenant RLS, backfill operational `school_id`, select the first school, or switch production routes to tenant enforcement yet.** The source plumbing is useful groundwork, not proof that every query/write path is safe.
 
-- `src/lib/supabase/server.ts` creates the authenticated server client from one `NEXT_PUBLIC_SUPABASE_URL` and anon key. It reads/writes auth cookies but does not resolve a hostname or active school.
-- `src/lib/supabase/public.ts` creates an anonymous client from the same global project configuration, with no tenant context.
-- The repository contains `src/proxy.ts.off`, not an active `src/proxy.ts` tenant resolver. No active hostname-to-school request entry point was found in the reviewed `src` root.
+## 1. Current hostname and request context
 
-Required change: introduce a trusted server-side tenant resolver before school-owned queries. It must normalize and validate the request host, call the verified-hostname resolver, and fail closed for unknown, pending, malformed, or inactive hosts. Never trust a client-supplied `school_id` or forwarded host header without a trusted-proxy boundary.
+Verified current source:
 
-### 2. Public queries have no tenant argument
+- `src/lib/tenancy/hostname.ts` normalizes the incoming hostname and intentionally reads only the `Host` header. Forwarded-host headers are ignored until a trusted proxy boundary is configured.
+- `src/lib/tenancy/resolve-school.ts` calls `resolve_school_by_hostname` through the anonymous Supabase client, validates exactly one returned school, and fails closed on errors or malformed data.
+- `src/lib/tenancy/request-context.ts` reads Next.js request headers and memoizes `getCurrentSchoolContext()` for the request/render.
+- `src/proxy.ts.off` is not an active Next.js proxy entry point.
 
-Search results confirm public data accessors are tenant-agnostic, including:
+The resolver is documented in source as intentionally not wired into global routing until public queries, operational RLS, trusted-host deployment behavior, and legacy-host migration are ready. Hostname resolution selects a public school identity only; it does not grant membership.
 
-- `getSchoolSettings()` in `src/features/school/queries.ts` — reads `school_settings` with `maybeSingle()`.
-- `getSchoolProfile()` in `src/features/school/profile-queries.ts` — reads `school_profiles` with `maybeSingle()`.
-- `getTheme()` in `src/features/settings/theme-queries.ts` — reads `site_settings` by key only.
-- `getPublicDepartments()`, `getPublicNews()`, `getPublicAnnouncements()`, and similar accessors in `src/features/content/public-queries.ts` — no tenant argument.
-- The public PPDB page reads the singleton `admissions_settings` row using `id = true`.
+## 2. Current session boundaries
 
-The public query accessors use Next.js `cache()` while accepting no hostname or school context. Once multiple hostnames are served by the same deployment, cache keys must include a trusted tenant key (or use an appropriately scoped cache strategy). Otherwise one host may reuse another host's cached school configuration or content.
+### School session exists, but is not the admin default
 
-Required change: pass a resolved server-side tenant context through every public accessor and make tenant identity part of cache keys. RLS must independently enforce the same tenant boundary.
+`src/lib/auth/school-session.ts` implements:
 
-### 3. Admin permission checks are legacy/global
+- `getSchoolSession()`: resolves request school context, authenticates the user, calls `my_school_access(p_school_id)`, validates the returned school identity, and fails closed on missing/malformed access.
+- `requireSchoolSession()` and `requireSchoolPermission(permission)`: require active school membership and membership-scoped permissions.
+- The module explicitly states that platform roles and legacy global permissions do not bypass school membership.
 
-Admin pages and actions call `requirePermission(permission)` and use the existing global RBAC access object. Examples include profile/settings pages, teacher/student creation, content editors, and PPDB administration.
+### Platform session is separate
 
-The database policies inspected in production still rely on `has_permission(text)` for many school-owned tables. The new `has_school_permission(school_id, permission)` helper is not yet called by application code.
+`src/lib/auth/platform-session.ts` calls `my_platform_access()` and exposes `requirePlatformRole(role)`. It does not fall back to school or legacy global RBAC.
 
-Required change: replace the global permission context with an explicitly selected school membership context. Every server action must revalidate both permission and active school membership on the server. A user with multiple memberships must not inherit the union of all school permissions in a request.
+`src/app/platform/layout.tsx` requires `super_admin` through that platform session. This is an isolated platform shell, not a completed school-management console.
 
-### 4. PPDB public RPCs do not yet carry tenant context
+### Legacy admin remains global
 
-`src/features/admissions/actions.ts` calls:
-- `submit_admission_application`
-- `track_admission_application`
-- `create_admission_document_upload`
-- `finalize_admission_document_upload`
+`src/lib/auth/session.ts` still implements `getSession()` using `my_access()`. `requireAdmin()`, `requireTeacher()`, `requireStudent()`, and `requirePermission()` still make decisions using the legacy global access object.
 
-The current action passes applicant/application details, a tracking token, and document metadata, but no resolved school ID or hostname context. The PPDB public page also reads a singleton global admissions settings row.
+`src/app/admin/layout.tsx` still calls `requireAdmin()` and passes the global access object to `AdminShell`. This is the primary route-level cutover blocker.
 
-Required change: bind every PPDB RPC to a server-resolved tenant. The tracking token must remain scoped to an application in that tenant; upload authorization, finalization, rate limiting, status history, and document records must verify the same tenant. Do not accept a tenant ID from a browser form as proof.
+## 3. Public query and cache findings verified on current main
 
-### 5. Storage paths and URL helpers are legacy-global
+The following current files were inspected:
 
-The reviewed code uploads to shared buckets such as `admission-docs` and `media`. Content uploads use paths generated by `randomObjectPath(...)` based on content type, not a school prefix. Public media URLs are constructed from the global Supabase URL and bucket/path.
+- `src/features/content/public-queries.ts`: public department, teacher, news, announcement, event, gallery, achievement and facility accessors use `createPublicClient()`; the accessors accept no resolved school context and use React `cache()`.
+- `src/features/school/queries.ts`: `getSchoolSettings()` reads the singleton `school_settings` relation with `maybeSingle()`.
+- `src/features/school/profile-queries.ts`: `getSchoolProfile()` reads the singleton `school_profiles` relation with `maybeSingle()`.
+- `src/features/settings/theme-queries.ts`: `getTheme()` reads `site_settings` by the global key `theme.colors`, using React `cache()`.
 
-Required change: define and enforce a tenant-prefixed object key format, for example `schools/{school_id}/media/...` and `schools/{school_id}/admissions/...`. The path tenant must be checked against the parent database row and authenticated membership in Storage policies. Private admission documents must remain private. Do not move existing objects until a private row-to-object mapping is approved and rollback is prepared.
+These accessors are not yet bound to a trusted school context. Published status is not a tenant boundary. Before multi-school public routing, each school-owned accessor must receive or derive a trusted request-scoped school identity, include it in any cache key, and be independently constrained by tenant-aware RLS.
 
-### 6. Public hostname resolution must be a trusted routing concern
+## 4. Representative write paths still use legacy authorization
 
-A hostname resolver is deployed in PostgreSQL, but a database function alone does not route requests to the correct tenant. The application must:
-- derive the hostname only from the trusted incoming request context;
-- reject untrusted forwarded-host values;
-- resolve only verified, active domains;
-- set an immutable request-scoped tenant context;
-- use that context in public queries, admin queries, actions, and cache keys;
-- never let hostname resolution grant membership or permissions.
+Current source examples:
 
-## Required implementation sequence
+- `src/features/students/student-actions.ts`: `saveStudent`, lifecycle, archive, and restore operations use `getSession()` and global `can()`; table writes/RPCs identify records by UUID without deriving a school session.
+- `src/features/attendance/actions.ts`: attendance save/submit uses global `getSession()` and `can()`; the RPC arguments contain class/student identifiers but no server-derived school context.
+- `src/features/settings/theme-actions.ts`: theme writes use global settings permission and upsert `site_settings` with `onConflict: "key"`.
+- `src/features/school/image-actions.ts`: school logo/hero upload uses global school permission, singleton `school_settings`, and legacy media path generation.
 
-1. **Architecture decision (resolved 2026-12-19):** the product will use one shared Supabase project for all schools, with database-level multi-tenancy. Every school-owned row, RPC, public query, cache entry, and Storage object must be scoped to a trusted school context. This supersedes the earlier one-project-per-school infrastructure preference.
-2. Establish a request-scoped tenant resolver and trusted host handling.
-3. Refactor public query accessors and cache keys to include tenant context.
-4. Refactor admin session/permission helpers to require an active school membership.
-5. Refactor PPDB RPCs and rate limiting to be tenant-aware.
-6. Define tenant-prefixed Storage paths and tenant-aware Storage policies.
-7. Migrate all database RLS policies and same-school composite foreign keys.
-8. Add automated two-tenant isolation tests across public routes, admin, PPDB, RPCs, and Storage.
-9. Only after the above is green, plan a reversible operational backfill.
+These are examples confirmed from current source, not an exhaustive list. The same review must cover all content, school, teacher, student, attendance, invitation, user-management, and settings actions before cutover.
 
-## Out of scope
+## 5. PPDB and Storage
 
-This review did not modify application source, production schema, data, memberships, roles, domains, or Storage objects. It did not select the first school tenant or enable tenant enforcement on operational tables.
+`src/features/admissions/actions.ts` still uses legacy global session/permission checks for administrative actions. Public submission and document upload call PPDB RPCs without a server-resolved school context. The public intake flow uses application number and tracking token as capability inputs; these must become bound to the owning school's verified hostname and application row.
 
-**Status: shared-database architecture is confirmed; application tenant-context plumbing, tenant-aware RLS, and isolation tests remain blocking prerequisites.**
+Storage calls currently use shared buckets such as `admission-docs` and `media`. The inspected school image path uses `randomObjectPath("school", ...)`; public media and school configuration remain global assumptions. A tenant-prefixed object path alone is insufficient: the path, parent row, tenant, membership, and Storage policy must agree. Existing objects must not be moved or deleted without a private reversible manifest and restore-tested procedure.
+
+## 6. Required implementation order
+
+1. Complete a repository-wide inventory of every server action, server component query, RPC, trigger, scheduled job, public route, Storage operation, and cache key.
+2. Decide the trusted ingress contract for production hostnames and Cloudflare/proxy behavior; test spoofed `Host` and forwarded-host inputs.
+3. Convert public queries and cache keys to trusted school context while preserving current single-school compatibility.
+4. Migrate one bounded application module at a time to `requireSchoolPermission`, school-scoped queries, and database-enforced same-school relationships.
+5. Make every RPC enforce school membership and same-school parent/child constraints inside the database; never rely only on UI or server-action checks.
+6. Define per-school semantics and unique keys for settings, admissions, theme, and other singleton/global configuration.
+7. Define tenant-aware Storage policies and object-path mapping; keep private admission documents private.
+8. Add two-disposable-school positive and negative tests for SELECT, INSERT, UPDATE, DELETE, RPC, public pages, invitations, and Storage.
+9. Only after owner approval, a private row-level mapping, backup/restore, and all cutover tests pass, plan a reversible backfill and coordinated RLS/route cutover.
+
+## 7. Explicitly not done
+
+This audit did not change application runtime, SQL migrations, production data, roles, memberships, domains, RLS, grants, RPCs, Storage objects, or school activation. It does not choose the first tenant. Existing legacy data remains unassigned until legal school ownership is explicitly approved.
+
+**Current status:** hostname resolver and separate school/platform session helpers exist; platform shell is isolated; operational admin, public reads, write actions, PPDB, and Storage are not yet fully tenant-scoped. Production tenant cutover remains blocked.
