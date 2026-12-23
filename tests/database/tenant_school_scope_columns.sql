@@ -1,5 +1,5 @@
 \echo '21. Verify additive school scope columns are nullable, indexed, and tenant-FK constrained'
-\i supabase/migrations/20261219093600_additive_school_scope_columns.sql
+\i supabase/migrations/20261219135048_additive_school_scope_columns.sql
 
 do $tenant_school_scope_assertions$
 declare
