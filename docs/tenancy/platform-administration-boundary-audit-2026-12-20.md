@@ -28,8 +28,18 @@ This is a read-only audit. It does not change production data, permissions, rout
 
 - `getPlatformSession()` uses `auth.getUser()` and `my_platform_access()`; it does not infer platform access from school membership or legacy global RBAC.
 - `requirePlatformRole(role)` fails closed and checks the exact requested platform role.
-- The helper has not been attached to a route. No platform console or platform navigation is currently present.
+- The isolated platform console is now present under `src/app/platform/` (PR #118, merged 2026-12-20). Its layout calls `requirePlatformRole("super_admin")`; the guard reads `my_platform_access()` through `getPlatformSession()` and checks the exact requested role.
+- The overview page is a shell only. School/tenant management, platform account management, and service monitoring remain marked "Belum tersedia".
+- The console explicitly states that `platform_support` does not inherit super-admin access, and platform access does not imply school membership.
 - Keep `super_admin` and `platform_support` distinct. A support role must not inherit super-admin authority, and neither role implies school membership.
+
+## Current implementation status (2026-12-23)
+
+- PR #118 added the isolated `/platform` super-admin console shell and was merged into `main`.
+- `src/app/platform/layout.tsx` enforces `requirePlatformRole("super_admin")`; the overview page is informational and contains no tenant mutation controls.
+- The legacy `/admin` surface remains school administration and still uses the legacy global session. It has not been switched to tenant membership.
+- A fresh read-only production query on 2026-12-23 returned 0 rows in `platform_user_roles`, `schools`, `school_domains`, `school_memberships`, and `school_membership_roles`. No platform bootstrap or school activation has occurred.
+- Therefore, the route shell is implemented, but platform operator bootstrap and operational platform modules remain pending. The existence of the route does not mean a production operator has been assigned.
 
 ## Production inventory snapshot
 
