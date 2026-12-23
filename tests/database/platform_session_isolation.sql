@@ -1,5 +1,5 @@
 \echo '25. Verify platform session is isolated from school membership'
-\i supabase/migrations/20261220100000_platform_access_rpc.sql
+\i supabase/migrations/20261220130334_platform_access_rpc.sql
 
 -- The fixtures below already exist from tenant_two_school_rbac_isolation.sql.
 insert into public.platform_user_roles (user_id, role_code)

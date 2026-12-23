@@ -33,7 +33,7 @@ alter table public.teacher_user_links add column if not exists teacher_id uuid;
 alter table public.students add column if not exists department_id uuid;
 alter table public.teachers add column if not exists department_id uuid;
 
-\i supabase/migrations/20261219093700_tenant_composite_foreign_keys.sql
+\i supabase/migrations/20261220061446_tenant_composite_foreign_keys.sql
 
 do $tenant_composite_foreign_key_catalog_assertions$
 declare
