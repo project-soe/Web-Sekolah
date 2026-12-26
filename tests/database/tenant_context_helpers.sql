@@ -1,6 +1,7 @@
 \echo 'Verify Stage 1C trusted hostname resolution and scoped school permissions'
 \i supabase/migrations/20261219093359_tenant_context_helpers.sql
 \i supabase/migrations/20261219093521_tenant_hostname_validation_hardening.sql
+\i supabase/migrations/20261226170000_tenant_hostname_regex_escape_fix.sql
 
 insert into public.schools (id, slug, name, status) values
  ('b1000000-0000-4000-8000-000000000001', 'context-alpha', 'Context Alpha', 'active'),
