@@ -32,6 +32,13 @@ alter table public.teacher_account_invitations add column if not exists teacher_
 alter table public.teacher_user_links add column if not exists teacher_id uuid;
 alter table public.students add column if not exists department_id uuid;
 alter table public.teachers add column if not exists department_id uuid;
+-- The minimal database fixture creates departments without its production metadata columns.
+-- Supply compatible defaults here so the tenant FK regression can insert realistic rows.
+alter table public.departments add column if not exists slug text;
+alter table public.departments add column if not exists sort_order integer not null default 0;
+alter table public.departments add column if not exists is_published boolean not null default false;
+alter table public.departments add column if not exists created_at timestamptz not null default now();
+alter table public.departments add column if not exists updated_at timestamptz not null default now();
 
 \i supabase/migrations/20261220061446_tenant_composite_foreign_keys.sql
 
