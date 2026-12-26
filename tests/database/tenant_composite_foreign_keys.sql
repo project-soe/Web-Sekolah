@@ -154,6 +154,71 @@ begin
 end;
 $tenant_composite_foreign_key_catalog_assertions$;
 
+-- Exercise a real tenant-owned relationship, not only PostgreSQL's generic FK semantics.
+-- These fixtures prove that a valid global department_id cannot cross school boundaries
+-- once both the child and parent carry non-NULL school_id values.
+insert into public.schools (id, slug, name, status) values
+  ('b3000000-0000-4000-8000-000000000001', 'fk-school-alpha', 'FK School Alpha', 'active'),
+  ('b3000000-0000-4000-8000-000000000002', 'fk-school-beta', 'FK School Beta', 'active');
+
+insert into public.departments (id, name, slug, school_id) values
+  ('d3000000-0000-4000-8000-000000000001', 'Alpha Department', 'fk-alpha-dept', 'b3000000-0000-4000-8000-000000000001'),
+  ('d3000000-0000-4000-8000-000000000002', 'Beta Department', 'fk-beta-dept', 'b3000000-0000-4000-8000-000000000002');
+
+insert into public.students (id, nis, full_name, gender, department_id, enrollment_year, school_id) values
+  ('e3000000-0000-4000-8000-000000000001', 'FK-ALPHA-001', 'Alpha Student', 'male',
+   'd3000000-0000-4000-8000-000000000001', 2026, 'b3000000-0000-4000-8000-000000000001'),
+  ('e3000000-0000-4000-8000-000000000002', 'FK-BETA-001', 'Beta Student', 'female',
+   'd3000000-0000-4000-8000-000000000002', 2026, 'b3000000-0000-4000-8000-000000000002');
+
+do $tenant_real_fk_reject_cross_school$
+begin
+  begin
+    insert into public.students (id, nis, full_name, gender, department_id, enrollment_year, school_id)
+    values ('e3000000-0000-4000-8000-000000000003', 'FK-CROSS-001', 'Cross School Student', 'male',
+      'd3000000-0000-4000-8000-000000000002', 2026, 'b3000000-0000-4000-8000-000000000001');
+    raise exception 'Student in Alpha unexpectedly referenced Beta department';
+  exception when foreign_key_violation then null;
+  end;
+
+  if exists (select 1 from public.students where id='e3000000-0000-4000-8000-000000000003') then
+    raise exception 'Rejected cross-school student insert left a row behind';
+  end if;
+
+  if not exists (
+    select 1 from public.students
+    where id='e3000000-0000-4000-8000-000000000001'
+      and school_id='b3000000-0000-4000-8000-000000000001'
+      and department_id='d3000000-0000-4000-8000-000000000001'
+  ) or not exists (
+    select 1 from public.students
+    where id='e3000000-0000-4000-8000-000000000002'
+      and school_id='b3000000-0000-4000-8000-000000000002'
+      and department_id='d3000000-0000-4000-8000-000000000002'
+  ) then
+    raise exception 'Same-school student/department relationships were not preserved';
+  end if;
+end;
+$tenant_real_fk_reject_cross_school$;
+
+-- MATCH SIMPLE intentionally keeps pre-tenant rows compatible while school_id is NULL.
+insert into public.students (id, nis, full_name, gender, department_id, enrollment_year, school_id)
+values ('e3000000-0000-4000-8000-000000000004', 'FK-LEGACY-001', 'Legacy Student', 'male',
+  'd3000000-0000-4000-8000-000000000002', 2026, null);
+
+do $tenant_real_fk_legacy_compatibility$
+begin
+  if not exists (
+    select 1 from public.students
+    where id='e3000000-0000-4000-8000-000000000004'
+      and school_id is null
+      and department_id='d3000000-0000-4000-8000-000000000002'
+  ) then
+    raise exception 'Legacy NULL school_id relationship was not preserved';
+  end if;
+end;
+$tenant_real_fk_legacy_compatibility$;
+
 -- Exercise PostgreSQL's composite-FK semantics without touching production data.
 begin;
 create temporary table tenant_fk_parent (
