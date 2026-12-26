@@ -128,3 +128,13 @@ Until the discrepancy is explained and reconciled:
 Continue with the trusted tenant-context contract for server actions and database RPCs, then implement module-by-module tenant-aware read/write paths with two-school positive and negative tests. The current RPC audit documents that several business RPCs still rely on legacy global permissions and do not enforce a trusted school scope internally.
 
 **Status:** production migration metadata is not reconciled; tenant schema foundations exist; operational tenant cutover remains blocked.
+
+## Follow-up hostname validation defect — 2026-12-26
+
+A further read-only production inspection found that the live definitions of both `public.resolve_school_by_hostname(text)` and the `school_domains_hostname_format` CHECK constraint contain an over-escaped consecutive-dot regex. Testing the exact two-backslash pattern against `a..b` showed it does **not** match the malformed hostname; the corresponding negated check therefore permits it. This contradicts the earlier assumption that the hostname hardening migration was effective in production.
+
+The repository migration `20261219093521_tenant_hostname_validation_hardening.sql` expresses the intended one-backslash pattern, but the stored production migration statement and live catalog definition show the over-escaped form. The discrepancy is consistent with SQL text being escaped during the earlier deployment path. The production `school_domains` table currently contains zero rows, so no existing hostname rows need cleanup based on the read-only count.
+
+A forward-only repository fix is being prepared in `20261226170000_tenant_hostname_regex_escape_fix.sql`. It uses the escape-free regex character class `[.][.]`, checks for any existing malformed rows before changing the constraint, and applies the same predicate in the resolver. The focused database test includes this migration and already contains assertions that a malformed resolver input returns no match and that inserting a consecutive-dot hostname violates the CHECK constraint.
+
+**Deployment remains blocked.** This migration must not be applied to production until migration-ledger reconciliation is complete and a fresh DB + Storage backup has passed restore validation. No production object or data was changed during this follow-up inspection.
