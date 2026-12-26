@@ -76,6 +76,6 @@ A future forward-only migration should replace these functions only after migrat
 
 ## Verification performed
 
-Read-only live queries on 2026-12-26 confirmed the three function definitions, `SECURITY DEFINER` status, empty search path, and nullable `school_id` columns on the seven tables listed above. The live `has_permission(text)` definition authorizes through the legacy global role tables; it does not check `school_memberships`.
+Read-only live queries on 2026-12-26 confirmed the three function definitions, `SECURITY DEFINER` status, empty search path, and nullable `school_id` columns on the seven tables listed above. All three functions are executable by `authenticated` and `service_role`, but not by `anon`; their ACLs do not grant `PUBLIC` execution. The live `has_permission(text)` definition authorizes through the legacy global role tables; it does not check `school_memberships`.
 
 No production SQL, data, Auth, Storage, or ACL was changed during this audit.
