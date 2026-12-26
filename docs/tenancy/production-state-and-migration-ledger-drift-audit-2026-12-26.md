@@ -138,3 +138,43 @@ The repository migration `20261219093521_tenant_hostname_validation_hardening.sq
 A forward-only repository fix was added in `20261226170000_tenant_hostname_regex_escape_fix.sql` and merged in PR [#127](https://github.com/project-soe/Web-Sekolah/pull/127) on 2026-12-26. It uses the escape-free regex character class `[.][.]`, checks for any existing malformed rows before changing the constraint, and applies the same predicate in the resolver. The PR's CI completed successfully: the `check` job passed dependency installation, lint, typecheck, unit tests, and build; the `database-tests` job passed migration application and database assertions. These are repository CI results, not evidence that the migration has been applied to production.
 
 **Deployment remains blocked.** This migration must not be applied to production until migration-ledger reconciliation is complete and a fresh DB + Storage backup has passed restore validation. No production object or data was changed during this follow-up inspection. The GitHub migration-file count is now one higher than the pre-PR inventory above; the ledger counts and drift observations remain a dated production snapshot and must be re-queried before reconciliation.
+
+
+## Re-query after PR #127 merge — 2026-12-26
+
+A fresh read-only comparison was performed after the hostname fix entered GitHub `main`. The current repository inventory and production ledger are:
+
+| Source | Count |
+|---|---:|
+| SQL migration files on GitHub `main` | 67 |
+| Rows in production `supabase_migrations.schema_migrations` | 68 |
+| Exact version matches | 62 |
+| GitHub-only versions | 5 |
+| Production-only versions | 6 |
+
+### Current GitHub-only versions
+
+| Version | Migration |
+|---|---|
+| `20261219135048` | `additive_school_scope_columns` |
+| `20261219141052` | `tenant_composite_identity_keys` |
+| `20261220061446` | `tenant_composite_foreign_keys` |
+| `20261220130334` | `platform_access_rpc` |
+| `20261226170000` | `tenant_hostname_regex_escape_fix` |
+
+### Current production-only versions
+
+| Version | Ledger name |
+|---|---|
+| `20261216092129` | `tenant_identity_membership` |
+| `20261216092345` | `tenant_identity_membership` |
+| `20261216092532` | `tenant_identity_membership` |
+| `20261216095246` | `tenant_context_helpers` |
+| `20261219093600` | `additive_school_scope_columns` |
+| `20261219093610` | `tenant_composite_identity_keys` |
+
+The latest production ledger version remains `20261219093610`. The four empty 20261216 entries were re-queried and still have zero statements, NULL `created_by`, and NULL `idempotency_key`. The two 20261219 rows still have 3 and 1 statements respectively. The production-only rows have not been changed.
+
+A fresh read-only count confirms `schools=0`, `school_memberships=0`, `platform_user_roles=0`, `school_domains=0`, and zero consecutive-dot hostnames. The new hostname fix is present in GitHub `main`, but is not recorded in production and has not been applied there.
+
+**Decision unchanged:** do not push migrations, repair ledger metadata, create tenants, or backfill `school_id`. First obtain a fresh database and Storage backup and verify restoration; then reconcile the migration history using the supported workflow after exact SQL/catalog comparison.
