@@ -9,7 +9,7 @@
 
 The migration-parity statement in the 2026-12-20 follow-up section of this document is no longer supported by the live production ledger queried on 2026-12-26.
 
-The current inventory is:
+The inventory captured during the 2026-12-26 audit (before PR #127 was merged) was:
 
 | Source | Count |
 |---|---:|
@@ -135,6 +135,6 @@ A further read-only production inspection found that the live definitions of bot
 
 The repository migration `20261219093521_tenant_hostname_validation_hardening.sql` expresses the intended one-backslash pattern, but the stored production migration statement and live catalog definition show the over-escaped form. The discrepancy is consistent with SQL text being escaped during the earlier deployment path. The production `school_domains` table currently contains zero rows, so no existing hostname rows need cleanup based on the read-only count.
 
-A forward-only repository fix is being prepared in `20261226170000_tenant_hostname_regex_escape_fix.sql`. It uses the escape-free regex character class `[.][.]`, checks for any existing malformed rows before changing the constraint, and applies the same predicate in the resolver. The focused database test includes this migration and already contains assertions that a malformed resolver input returns no match and that inserting a consecutive-dot hostname violates the CHECK constraint.
+A forward-only repository fix was added in `20261226170000_tenant_hostname_regex_escape_fix.sql` and merged in PR [#127](https://github.com/project-soe/Web-Sekolah/pull/127) on 2026-12-26. It uses the escape-free regex character class `[.][.]`, checks for any existing malformed rows before changing the constraint, and applies the same predicate in the resolver. The PR's CI completed successfully: the `check` job passed dependency installation, lint, typecheck, unit tests, and build; the `database-tests` job passed migration application and database assertions. These are repository CI results, not evidence that the migration has been applied to production.
 
-**Deployment remains blocked.** This migration must not be applied to production until migration-ledger reconciliation is complete and a fresh DB + Storage backup has passed restore validation. No production object or data was changed during this follow-up inspection.
+**Deployment remains blocked.** This migration must not be applied to production until migration-ledger reconciliation is complete and a fresh DB + Storage backup has passed restore validation. No production object or data was changed during this follow-up inspection. The GitHub migration-file count is now one higher than the pre-PR inventory above; the ledger counts and drift observations remain a dated production snapshot and must be re-queried before reconciliation.
