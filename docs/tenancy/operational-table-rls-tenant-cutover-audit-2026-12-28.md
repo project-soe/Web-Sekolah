@@ -1,13 +1,15 @@
 # Operational table RLS tenant cutover audit — 2026-12-28
 
-**Source:** read-only production `pg_policies` inspection for admissions, student portal, departments, students, and teachers.  
+**Source:** read-only production `pg_policies` inspection for admissions, student portal, departments, students, teachers, and all public tables carrying `school_id`.  
 **Purpose:** identify existing row-level policies that remain global and must be redesigned before the second school is activated.
 
 ## Executive summary
 
 The live policies on these operational tables still use legacy global `has_permission(...)` checks or broad public predicates. They do not constrain rows by `school_id`. In the current single-school state this matches the legacy application model; it is not ready for multiple active schools.
 
-This is a separate concern from the `SECURITY DEFINER` RPC review: even if a server action begins using `requireSchoolPermission()`, direct Supabase Data API queries remain governed by these table policies. Application-level checks do not replace RLS.
+A static catalog scan covered **36 public tables that have a `school_id` column and RLS enabled**. Across all 36, **zero existing policy expressions** contain an explicit `school_id` predicate or call `has_school_permission`. Ten of the 36 have no policy at all (deny-by-default); the remaining 26 have one or more policies, but none is explicitly tenant-scoped in its policy expression. This is a triage result, not a claim that every policy-bearing table is directly exposed: actual reachability also depends on grants, function paths, and table use.
+
+This is separate from the `SECURITY DEFINER` RPC review: even if a server action begins using `requireSchoolPermission()`, direct Supabase Data API queries remain governed by these table policies. Application-level checks do not replace RLS.
 
 ## Live policy findings
 
@@ -23,9 +25,17 @@ This is a separate concern from the `SECURITY DEFINER` RPC review: even if a ser
 | `student_portal_invitations` | Authenticated SELECT uses global `students:view`. | Scope staff invitation reads by invitation/student school and school permission. |
 | `student_portal_registration_requests` | Authenticated SELECT allows the owner or anyone with global `students:view`. | Preserve owner self-read; staff read must be scoped by request school and active membership. |
 
-### Related tables with no policy in this query
+### Full 36-table static scan
 
-The earlier Security Advisor snapshot identified RLS-enabled/no-policy tables including `teacher_account_invitations`, `teacher_user_links`, `school_memberships`, `school_membership_roles`, `schools`, and `school_domains`. A no-policy posture can be intentional deny-by-default when access is through vetted RPCs. Do not add broad policies merely to make direct API calls succeed; verify each intended access path.
+All of the following public tables have RLS enabled and a `school_id` column. For every table, the policy expression scan found zero explicit `school_id` / `has_school_permission` markers:
+
+- Academic/student operations: `academic_years`, `class_groups`, `student_class_enrollments`, `student_class_history`, `student_status_history`, `students`, `attendance_entries`, `attendance_entry_history`, `attendance_sessions`.
+- Staff and school identity: `teachers`, `school_profiles`, `school_settings`, `school_domains`, `school_memberships`, `school_membership_roles`.
+- Public content: `achievements`, `announcements`, `departments`, `events`, `facilities`, `galleries`, `gallery_images`, `news`, `news_categories`, `site_settings`.
+- Admissions and portal: `admissions_settings`, `admission_applications`, `admission_documents`, `admission_document_upload_authorizations`, `admission_status_events`, `student_portal_accounts`, `student_portal_invitations`, `student_portal_registration_requests`, `teacher_account_invitations`, `teacher_user_links`.
+- Audit: `activity_logs`.
+
+Ten of these currently have no policy: `admission_document_upload_authorizations`, `admission_status_events`, `attendance_entries`, `attendance_entry_history`, `attendance_sessions`, `school_domains`, `school_membership_roles`, `school_memberships`, `teacher_account_invitations`, and `teacher_user_links`. A no-policy posture can be intentional deny-by-default when access is through vetted RPCs. Do not add broad policies merely to make direct API calls succeed; verify each intended access path.
 
 ## Specific risks to avoid at tenant activation
 
