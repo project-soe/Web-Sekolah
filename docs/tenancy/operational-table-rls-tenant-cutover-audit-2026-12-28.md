@@ -1,6 +1,6 @@
 # Operational table RLS tenant cutover audit — 2026-12-28
 
-**Source:** read-only production `pg_policies` inspection for admissions, student portal, departments, students, teachers, and all public tables carrying `school_id`.  
+**Source:** read-only production `pg_policies` inspection for admissions, student portal, departments, students, teachers, all public tables carrying `school_id`, and every anonymous SELECT policy on those tables.  
 **Purpose:** identify existing row-level policies that remain global and must be redesigned before the second school is activated.
 
 ## Executive summary
@@ -25,7 +25,30 @@ This is separate from the `SECURITY DEFINER` RPC review: even if a server action
 | `student_portal_invitations` | Authenticated SELECT uses global `students:view`. | Scope staff invitation reads by invitation/student school and school permission. |
 | `student_portal_registration_requests` | Authenticated SELECT allows the owner or anyone with global `students:view`. | Preserve owner self-read; staff read must be scoped by request school and active membership. |
 
-### Full 36-table static scan
+## Anonymous public-read policy inventory
+
+The live catalog contains 14 anonymous SELECT policies on school-scoped tables. None includes a school predicate:
+
+| Table | Current anonymous predicate | Tenant consequence |
+|---|---|---|
+| `achievements` | `status = 'published' AND published_at <= now()` | Public content from all schools is eligible. |
+| `admissions_settings` | `true` | All school settings rows would be readable if the table becomes multi-row. |
+| `announcements` | Published, within publication window, not expired | Announcements from all schools are eligible. |
+| `departments` | `is_published` | Departments from all schools are eligible. |
+| `events` | Published and publication time reached | Events from all schools are eligible. |
+| `facilities` | `is_published` | Facilities from all schools are eligible. |
+| `galleries` | Published and publication time reached | Galleries from all schools are eligible. |
+| `gallery_images` | Parent gallery is published and publication time reached | Images of published galleries from all schools are eligible; policy does not compare school IDs. |
+| `news` | Published and publication time reached | News from all schools is eligible. |
+| `news_categories` | A related news row is published and publication time reached | The join checks category ID but not same-school identity. |
+| `school_profiles` | `true` | All profile rows would be readable. |
+| `school_settings` | `true` | All settings rows would be readable. |
+| `site_settings` | `is_public OR has_permission('settings:view')` | Public settings from all schools are eligible; legacy global permission also bypasses school boundary. |
+| `teachers` | `is_published` | Published teachers from all schools are eligible. |
+
+These policies are appropriate only for the current single-school/public-content model. They must be redesigned before adding a second school. For public website reads, the hostname-resolved school must be part of the trusted query path; a caller-controlled query parameter is not authorization.
+
+## Full 36-table static scan
 
 All of the following public tables have RLS enabled and a `school_id` column. For every table, the policy expression scan found zero explicit `school_id` / `has_school_permission` markers:
 
@@ -39,10 +62,10 @@ Ten of these currently have no policy: `admission_document_upload_authorizations
 
 ## Specific risks to avoid at tenant activation
 
-1. **Public cross-school content bleed:** `departments_public_select` and `teachers_public_select` currently filter only on publication status. After multiple schools have published content, a public Data API query can return rows from every school unless the public read path is changed.
-2. **Admissions settings disclosure:** `admissions_settings_public_read` currently has `USING (true)`. It is only a single row today, but if the table becomes one row per school this policy would expose all schools' settings to anonymous callers.
+1. **Public cross-school content bleed:** public content policies currently filter only on publication status. After multiple schools have published content, a public Data API query can return rows from every school unless the public read path is changed.
+2. **Settings disclosure:** `admissions_settings_public_read`, `school_profiles_select`, and `school_settings_select` currently have `USING (true)`. They are currently part of a single-school model, but would expose all schools' rows if these tables become multi-row.
 3. **Global staff visibility:** policies using `has_permission` permit global role permissions to govern all rows. A staff member with the legacy permission can query across schools if the policy remains unchanged.
-4. **Parent-child mismatch:** document INSERT checks that an application with the given ID exists, but does not prove the application belongs to the same school as the document.
+4. **Parent-child mismatch:** document INSERT checks that an application with the given ID exists, but does not prove the application belongs to the same school as the document. The public gallery/category joins also do not explicitly assert same-school identity.
 5. **Permissive-policy OR behavior:** adding a tenant-scoped permissive policy does not neutralize an existing global permissive policy. The old policy must be deliberately replaced or safely constrained as part of the cutover.
 
 ## Required policy design
