@@ -72,7 +72,7 @@ The current boolean singleton primary key must be redesigned before multiple sch
 
 ### 4. `site_settings` — classify each key
 
-The table currently uses a global primary key `key`, so it cannot safely represent the same key for multiple schools. The theme query's `theme.colors` is consumed by the public school website and the existing permission migration grants `settings:view` and `settings:update` to `admin_sekolah`. This strongly indicates that theme colors are school-owned, not platform-wide.
+The table currently uses a global primary key `key`, so it cannot safely represent the same key for multiple schools. The live key inventory contains exactly one row: `theme.colors` (`is_public=true`, `school_id IS NULL`). The theme query consumes this key for the public school website, and the existing permission migration grants `settings:view` and `settings:update` to `admin_sekolah`. This strongly indicates that theme colors are school-owned, not platform-wide. No other key is currently present in the inspected production table; future keys still require explicit classification.
 
 Proposed key classification:
 - `theme.colors`: school-owned.
